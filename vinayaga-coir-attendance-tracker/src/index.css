@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background-color: #f8f3ea;
+    color: #2c1a0f;
+    overscroll-behavior-y: contain;
+  }
+
+  /* Prevent iOS Safari zoom when focusing inputs on mobile */
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.brand-hero {
+  background: linear-gradient(135deg, #163723 0%, #26693e 55%, #5d3922 100%);
+}
+
+.brand-login-bg {
+  background: radial-gradient(circle at top left, #dceee1 0%, #f8f3ea 45%, #e7d5bc 100%);
+}
