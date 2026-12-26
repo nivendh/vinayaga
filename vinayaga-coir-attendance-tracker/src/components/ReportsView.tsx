@@ -1,15 +1,23 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Download,
   FileSpreadsheet,
+  Printer,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react';
 import {
   AttendanceStatus,
+  ExportRecord,
   MonthlySummaryResponse,
+  ProcurementRecord,
+  VehicleLogRecord,
   WeeklySummaryResponse,
+  WeeklyWorkerSummary,
 } from '../types';
+import { SalarySlipModal } from './SalarySlipModal';
 
 interface ReportsViewProps {
   today: string;
@@ -19,6 +27,9 @@ interface ReportsViewProps {
   month: string;
   summary: MonthlySummaryResponse | null;
   loadingMonthly: boolean;
+  procurements: ProcurementRecord[];
+  vehicleLogs: VehicleLogRecord[];
+  exportsList: ExportRecord[];
   onWeekChange: (dateInsideWeek: string) => void;
   onMonthChange: (month: string) => void;
   onDownloadExcel: () => void;
@@ -50,11 +61,48 @@ export function ReportsView({
   month,
   summary,
   loadingMonthly,
+  procurements,
+  vehicleLogs,
+  exportsList,
   onWeekChange,
   onMonthChange,
   onDownloadExcel,
 }: ReportsViewProps) {
-  const [mode, setMode] = useState<'weekly' | 'monthly'>('weekly');
+  const [mode, setMode] = useState<'weekly' | 'monthly' | 'pnl'>('weekly');
+  const [slipWorkers, setSlipWorkers] = useState<WeeklyWorkerSummary[] | null>(null);
+  const [pnlScope, setPnlScope] = useState<'month' | 'all'>('month');
+
+  const pnl = useMemo(() => {
+    const match = (d: string) => pnlScope === 'all' || String(d || '').startsWith(month);
+    const exportIncome = exportsList
+      .filter((e) => match(e.date))
+      .reduce((s, e) => s + (Number(e.totalAmount) || 0), 0);
+    const exportReceived = exportsList
+      .filter((e) => match(e.date))
+      .reduce((s, e) => s + (Number(e.paidAmount) || 0), 0);
+    const huskExpense = procurements
+      .filter((p) => match(p.date))
+      .reduce((s, p) => s + (Number(p.totalAmount) || 0), 0);
+    const dieselExpense = vehicleLogs
+      .filter((v) => v.category === 'diesel' && match(v.date))
+      .reduce((s, v) => s + (Number(v.totalAmount) || 0), 0);
+    const serviceExpense = vehicleLogs
+      .filter((v) => v.category === 'service' && match(v.date))
+      .reduce((s, v) => s + (Number(v.totalAmount) || 0), 0);
+    const salaryExpense = pnlScope === 'month' ? Number(summary?.totals.estimatedPay || 0) : Number(summary?.totals.estimatedPay || 0);
+    const totalExpense = huskExpense + dieselExpense + serviceExpense + salaryExpense;
+    const netProfit = exportIncome - totalExpense;
+    return {
+      exportIncome,
+      exportReceived,
+      huskExpense,
+      dieselExpense,
+      serviceExpense,
+      salaryExpense,
+      totalExpense,
+      netProfit,
+    };
+  }, [exportsList, procurements, vehicleLogs, summary, month, pnlScope]);
 
   return (
     <div className="space-y-5">
@@ -62,46 +110,60 @@ export function ReportsView({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-coir-950">
-            {mode === 'weekly' ? 'Weekly Salary Record' : 'Monthly Record'}
+            {mode === 'weekly'
+              ? 'Weekly Salary Record'
+              : mode === 'monthly'
+              ? 'Monthly Record'
+              : 'Profit & Loss Summary'}
           </h1>
           <p className="mt-1 text-sm text-coir-600">
-            Vinayaga Coir Products · Owner: G Senthilkumar · Advances auto-deducted
+            Vinayaga Coir Products · Owner: G Senthilkumar
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Weekly / Monthly Switcher */}
-          <div className="inline-flex rounded-lg border border-coir-300 bg-white p-0.5 shadow-sm">
+          <div className="inline-flex rounded-xl border border-coir-300 bg-white p-0.5 shadow-sm">
             <button
               type="button"
               onClick={() => setMode('weekly')}
-              className={`rounded-md px-3.5 py-1.5 text-sm font-semibold transition ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-sm ${
                 mode === 'weekly'
                   ? 'bg-palm-700 text-white shadow-sm'
                   : 'text-coir-700 hover:text-coir-950'
               }`}
             >
-              Weekly Salary
+              Weekly
             </button>
             <button
               type="button"
               onClick={() => setMode('monthly')}
-              className={`rounded-md px-3.5 py-1.5 text-sm font-semibold transition ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-sm ${
                 mode === 'monthly'
                   ? 'bg-palm-700 text-white shadow-sm'
                   : 'text-coir-700 hover:text-coir-950'
               }`}
             >
-              Monthly Record
+              Monthly
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('pnl')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-sm ${
+                mode === 'pnl'
+                  ? 'bg-coir-700 text-white shadow-sm'
+                  : 'text-coir-700 hover:text-coir-950'
+              }`}
+            >
+              Profit &amp; Loss
             </button>
           </div>
 
           <button
             onClick={onDownloadExcel}
-            className="inline-flex items-center gap-2 rounded-lg bg-palm-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-palm-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-palm-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-palm-800"
           >
             <Download className="h-4 w-4" />
-            Download Excel
+            Excel
           </button>
         </div>
       </div>
@@ -142,10 +204,21 @@ export function ReportsView({
             </div>
 
             {weekly && (
-              <span className="text-sm font-semibold text-coir-800">
-                Week: <span className="text-palm-800">{weekly.weekStart}</span>{' '}
-                to <span className="text-palm-800">{weekly.weekEnd}</span>
-              </span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-sm font-semibold text-coir-800">
+                  Week: <span className="text-palm-800">{weekly.weekStart}</span>{' '}
+                  to <span className="text-palm-800">{weekly.weekEnd}</span>
+                </span>
+                {weekly.workers.length > 0 && (
+                  <button
+                    onClick={() => setSlipWorkers(weekly.workers)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-coir-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-coir-800"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    Print All Slips
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -269,6 +342,13 @@ export function ReportsView({
                           ? `-₹${w.advance.toLocaleString('en-IN')}`
                           : '₹0'}
                       </span>
+                      <button
+                        onClick={() => setSlipWorkers([w])}
+                        className="inline-flex items-center gap-1 rounded-lg bg-palm-50 px-2.5 py-1 text-xs font-bold text-palm-800"
+                      >
+                        <Printer className="h-3 w-3" />
+                        Slip
+                      </button>
                     </div>
                   </div>
                 ))
@@ -295,13 +375,14 @@ export function ReportsView({
                     <th className="px-4 py-3 text-right text-palm-800">
                       Net Payable
                     </th>
+                    <th className="px-3 py-3 text-right">Slip</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-coir-100">
                   {loadingWeekly ? (
                     <tr>
                       <td
-                        colSpan={11}
+                        colSpan={12}
                         className="px-4 py-12 text-center text-coir-600"
                       >
                         Calculating weekly salary...
@@ -310,7 +391,7 @@ export function ReportsView({
                   ) : !weekly || weekly.workers.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={11}
+                        colSpan={12}
                         className="px-4 py-12 text-center text-coir-600"
                       >
                         No workers found for this week.
@@ -354,6 +435,16 @@ export function ReportsView({
                         </td>
                         <td className="px-4 py-3 text-right font-bold text-palm-800">
                           ₹{w.netPay.toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          <button
+                            onClick={() => setSlipWorkers([w])}
+                            className="inline-flex items-center gap-1 rounded-lg bg-palm-50 px-2.5 py-1 text-xs font-bold text-palm-800 hover:bg-palm-100"
+                            title="Print salary slip"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            Slip
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -588,6 +679,150 @@ export function ReportsView({
             </div>
           </div>
         </>
+      )}
+
+      {/* PROFIT & LOSS SUMMARY */}
+      {mode === 'pnl' && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-coir-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-coir-200 bg-cream-50 p-1">
+                <button
+                  onClick={() => setPnlScope('month')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                    pnlScope === 'month' ? 'bg-palm-700 text-white' : 'text-coir-700'
+                  }`}
+                >
+                  This Month
+                </button>
+                <button
+                  onClick={() => setPnlScope('all')}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                    pnlScope === 'all' ? 'bg-palm-700 text-white' : 'text-coir-700'
+                  }`}
+                >
+                  All Time (Exports/Expenses)
+                </button>
+              </div>
+              {pnlScope === 'month' && (
+                <input
+                  type="month"
+                  value={month}
+                  onChange={(e) => e.target.value && onMonthChange(e.target.value)}
+                  className="rounded-xl border border-coir-200 bg-white px-3 py-1.5 text-sm font-medium text-coir-900"
+                />
+              )}
+            </div>
+            <span className="text-xs font-medium text-coir-600">
+              Net = Exports Income − (Salaries + Husk + Diesel + Service)
+            </span>
+          </div>
+
+          {/* Big P&L Summary Cards */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-palm-200 bg-palm-50 p-5 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-wide text-palm-800">
+                Total Income (Exports)
+              </p>
+              <p className="mt-2 text-3xl font-extrabold text-palm-900">
+                ₹{pnl.exportIncome.toLocaleString('en-IN')}
+              </p>
+              <p className="mt-1 text-xs text-palm-700">
+                Received: ₹{pnl.exportReceived.toLocaleString('en-IN')}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-wide text-amber-800">
+                Total Expenses
+              </p>
+              <p className="mt-2 text-3xl font-extrabold text-amber-800">
+                ₹{pnl.totalExpense.toLocaleString('en-IN')}
+              </p>
+              <p className="mt-1 text-xs text-amber-700">
+                Salary + Husk + Diesel + Services
+              </p>
+            </div>
+
+            <div
+              className={`rounded-2xl border p-5 shadow-sm ${
+                pnl.netProfit >= 0
+                  ? 'border-palm-300 bg-white'
+                  : 'border-rose-300 bg-rose-50'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <p
+                  className={`text-xs font-bold uppercase tracking-wide ${
+                    pnl.netProfit >= 0 ? 'text-palm-800' : 'text-rose-800'
+                  }`}
+                >
+                  {pnl.netProfit >= 0 ? 'Net Profit' : 'Net Loss'}
+                </p>
+                {pnl.netProfit >= 0 ? (
+                  <TrendingUp className="h-5 w-5 text-palm-700" />
+                ) : (
+                  <TrendingDown className="h-5 w-5 text-rose-700" />
+                )}
+              </div>
+              <p
+                className={`mt-2 text-3xl font-extrabold ${
+                  pnl.netProfit >= 0 ? 'text-palm-800' : 'text-rose-700'
+                }`}
+              >
+                {pnl.netProfit >= 0 ? '' : '-'}₹
+                {Math.abs(pnl.netProfit).toLocaleString('en-IN')}
+              </p>
+            </div>
+          </div>
+
+          {/* Breakdown Card */}
+          <div className="rounded-2xl border border-coir-200 bg-white p-5 shadow-sm">
+            <h2 className="text-sm font-bold text-coir-950">
+              Expense Breakdown ({pnlScope === 'month' ? month : 'All Time'})
+            </h2>
+            <div className="mt-4 space-y-3.5 text-sm">
+              {[
+                { label: 'Worker Salaries (Gross)', value: pnl.salaryExpense, color: 'bg-palm-700' },
+                { label: 'மட்ட கொழுமுதல் (Husk Purchase)', value: pnl.huskExpense, color: 'bg-coir-700' },
+                { label: 'வண்டி டீசல் (Vehicle Diesel)', value: pnl.dieselExpense, color: 'bg-amber-600' },
+                { label: 'வண்டி சர்வீசஸ் (Vehicle Service)', value: pnl.serviceExpense, color: 'bg-teal-700' },
+              ].map((row) => {
+                const pct =
+                  pnl.totalExpense > 0
+                    ? Math.round((row.value / pnl.totalExpense) * 100)
+                    : 0;
+                return (
+                  <div key={row.label}>
+                    <div className="flex justify-between font-medium text-coir-900">
+                      <span>{row.label}</span>
+                      <span>
+                        <strong>₹{row.value.toLocaleString('en-IN')}</strong>{' '}
+                        <span className="text-xs text-coir-500">({pct}%)</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-cream-200">
+                      <div
+                        className={`h-full rounded-full ${row.color}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Printable Salary Slip Modal */}
+      {slipWorkers && weekly && (
+        <SalarySlipModal
+          weekStart={weekly.weekStart}
+          weekEnd={weekly.weekEnd}
+          workers={slipWorkers}
+          onClose={() => setSlipWorkers(null)}
+        />
       )}
     </div>
   );

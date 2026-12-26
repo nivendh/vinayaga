@@ -86,6 +86,35 @@ export interface ExportRecord {
   createdAt: string;
 }
 
+export interface GstInvoiceItem {
+  description: string;
+  hsn: string;
+  quantity: number;
+  unit: string;
+  rate: number;
+  amount: number;
+}
+
+export interface GstInvoice {
+  id: string;
+  invoiceNo: string;
+  date: string;
+  companyGstin: string;
+  companyAddress: string;
+  buyerName: string;
+  buyerPhone: string;
+  buyerAddress: string;
+  buyerGstin: string;
+  taxMode: 'cgst_sgst' | 'igst';
+  gstRate: number;
+  items: GstInvoiceItem[];
+  subtotal: number;
+  taxAmount: number;
+  grandTotal: number;
+  notes: string;
+  createdAt: string;
+}
+
 export interface AttendanceEntry {
   workerId: string;
   workerName: string;

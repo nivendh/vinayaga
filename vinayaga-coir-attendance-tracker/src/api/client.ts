@@ -7,6 +7,7 @@ import {
   AttendanceStatus,
   ExportRecord,
   ExportType,
+  GstInvoice,
   HealthInfo,
   MonthlySummaryResponse,
   ProcurementRecord,
@@ -27,6 +28,7 @@ const KEYS = {
   procurements: 'vcp_procurements_v1',
   vehicles: 'vcp_vehicles_v1',
   exports: 'vcp_exports_v1',
+  invoices: 'vcp_invoices_v1',
   settings: 'vcp_settings_v1',
   auth: 'vcp_auth_v1',
   session: 'vcp_session_v1',
@@ -361,6 +363,10 @@ function getAllVehiclesLocal(): VehicleLogRecord[] {
 
 function getAllExportsLocal(): ExportRecord[] {
   return readJSON<ExportRecord[]>(KEYS.exports, []);
+}
+
+function getAllInvoicesLocal(): GstInvoice[] {
+  return readJSON<GstInvoice[]>(KEYS.invoices, []);
 }
 
 function getStoredSettings(): AppSettings {
@@ -918,7 +924,8 @@ async function postToGoogleSheets(monthOverride?: string) {
       'URL must be a deployed Google Apps Script Web App URL (https://script.google.com/...).'
     );
   }
-  const { workers, attendance, advances } = await fetchDatasetForExport();
+  const { workers, attendance, advances, procurements, vehicles, exports: exportRows } =
+    await fetchDatasetForExport();
   const month = monthOverride || getCurrentMonthISO();
   const weekly = computeWeekly(workers, attendance, advances, getTodayISO());
   const summary = computeMonthly(workers, attendance, advances, month);
@@ -937,6 +944,9 @@ async function postToGoogleSheets(monthOverride?: string) {
       advances,
       weeklySummary: weekly.workers,
       summary: summary.workers,
+      procurements,
+      vehicles,
+      exports: exportRows,
     }),
   });
 
@@ -944,7 +954,7 @@ async function postToGoogleSheets(monthOverride?: string) {
     ...settings,
     lastSyncAt: new Date().toISOString(),
     lastSyncStatus: 'success',
-    lastSyncMessage: `Sent ${workers.length} workers, ${attendance.length} attendance & ${advances.length} advances.`,
+    lastSyncMessage: `Synced all 8 sheets (${workers.length} workers, ${attendance.length} attendance, ${procurements.length} husk, ${vehicles.length} vehicle, ${exportRows.length} exports).`,
   };
   writeJSON(KEYS.settings, nextSettings);
   return {
@@ -1415,10 +1425,12 @@ export const api = {
 
   addProcurement: async (payload: Partial<ProcurementRecord>) => {
     if (await isRemoteDbActive()) {
-      return apiFetch<{ procurement: ProcurementRecord }>('/api/procurements', {
+      const res = await apiFetch<{ procurement: ProcurementRecord }>('/api/procurements', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
+      autoSyncIfEnabled();
+      return res;
     }
     const list = getAllProcurementsLocal();
     const supplierName = String(payload.supplierName || '').trim();
@@ -1452,15 +1464,18 @@ export const api = {
     };
     list.push(rec);
     writeJSON(KEYS.procurements, list);
+    autoSyncIfEnabled();
     return { procurement: rec };
   },
 
   updateProcurementPayment: async (id: string, paidAmount: number) => {
     if (await isRemoteDbActive()) {
-      return apiFetch<{ procurement: ProcurementRecord }>(
+      const res = await apiFetch<{ procurement: ProcurementRecord }>(
         `/api/procurements?id=${encodeURIComponent(id)}`,
         { method: 'PUT', body: JSON.stringify({ paidAmount }) }
       );
+      autoSyncIfEnabled();
+      return res;
     }
     const list = getAllProcurementsLocal();
     const idx = list.findIndex((r) => r.id === id);
@@ -1474,6 +1489,7 @@ export const api = {
     };
     list[idx] = updated;
     writeJSON(KEYS.procurements, list);
+    autoSyncIfEnabled();
     return { procurement: updated };
   },
 
@@ -1500,10 +1516,12 @@ export const api = {
 
   addVehicleLog: async (payload: Partial<VehicleLogRecord>) => {
     if (await isRemoteDbActive()) {
-      return apiFetch<{ log: VehicleLogRecord }>('/api/vehicles', {
+      const res = await apiFetch<{ log: VehicleLogRecord }>('/api/vehicles', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
+      autoSyncIfEnabled();
+      return res;
     }
     const list = getAllVehiclesLocal();
     const vehicleNo = String(payload.vehicleNo || '').trim();
@@ -1531,15 +1549,18 @@ export const api = {
     };
     list.push(rec);
     writeJSON(KEYS.vehicles, list);
+    autoSyncIfEnabled();
     return { log: rec };
   },
 
   updateVehiclePayment: async (id: string, paidAmount: number) => {
     if (await isRemoteDbActive()) {
-      return apiFetch<{ log: VehicleLogRecord }>(
+      const res = await apiFetch<{ log: VehicleLogRecord }>(
         `/api/vehicles?id=${encodeURIComponent(id)}`,
         { method: 'PUT', body: JSON.stringify({ paidAmount }) }
       );
+      autoSyncIfEnabled();
+      return res;
     }
     const list = getAllVehiclesLocal();
     const idx = list.findIndex((r) => r.id === id);
@@ -1553,6 +1574,7 @@ export const api = {
     };
     list[idx] = updated;
     writeJSON(KEYS.vehicles, list);
+    autoSyncIfEnabled();
     return { log: updated };
   },
 
@@ -1579,10 +1601,12 @@ export const api = {
 
   addExport: async (payload: Partial<ExportRecord>) => {
     if (await isRemoteDbActive()) {
-      return apiFetch<{ exportRecord: ExportRecord }>('/api/exports', {
+      const res = await apiFetch<{ exportRecord: ExportRecord }>('/api/exports', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
+      autoSyncIfEnabled();
+      return res;
     }
     const list = getAllExportsLocal();
     const buyerName = String(payload.buyerName || '').trim();
@@ -1616,6 +1640,7 @@ export const api = {
     };
     list.push(rec);
     writeJSON(KEYS.exports, list);
+    autoSyncIfEnabled();
     return { exportRecord: rec };
   },
 
@@ -1648,6 +1673,76 @@ export const api = {
     }
     const list = getAllExportsLocal().filter((r) => r.id !== id);
     writeJSON(KEYS.exports, list);
+    return { ok: true };
+  },
+
+  // GST Invoices
+  getInvoices: async () => {
+    if (await isRemoteDbActive()) {
+      return apiFetch<{ invoices: GstInvoice[] }>('/api/invoices');
+    }
+    const sorted = [...getAllInvoicesLocal()].sort((a, b) =>
+      a.date !== b.date ? b.date.localeCompare(a.date) : b.id.localeCompare(a.id)
+    );
+    return { invoices: sorted };
+  },
+
+  addInvoice: async (payload: Partial<GstInvoice>) => {
+    if (await isRemoteDbActive()) {
+      return apiFetch<{ invoice: GstInvoice }>('/api/invoices', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    }
+    const list = getAllInvoicesLocal();
+    const buyerName = String(payload.buyerName || '').trim();
+    if (!buyerName) throw new Error('Buyer name is required.');
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    if (items.length === 0) throw new Error('At least one line item is required.');
+    const maxNum = list.reduce((acc, r) => {
+      const m = String(r.id).match(/^INV(\d+)$/i);
+      return m ? Math.max(acc, Number(m[1])) : acc;
+    }, 0);
+    const id = `INV${String(maxNum + 1).padStart(3, '0')}`;
+    const invoiceNo =
+      String(payload.invoiceNo || '').trim() ||
+      `VCP-${new Date().getFullYear()}-${String(maxNum + 1).padStart(3, '0')}`;
+    const subtotal =
+      Math.round(items.reduce((s, it) => s + (Number(it.amount) || 0), 0) * 100) / 100;
+    const gstRate = Number(payload.gstRate) || 0;
+    const taxAmount = Math.round(subtotal * (gstRate / 100) * 100) / 100;
+    const grandTotal = Math.round((subtotal + taxAmount) * 100) / 100;
+    const rec: GstInvoice = {
+      id,
+      invoiceNo,
+      date: payload.date || getTodayISO(),
+      companyGstin: String(payload.companyGstin || '').trim(),
+      companyAddress: String(payload.companyAddress || '').trim(),
+      buyerName,
+      buyerPhone: String(payload.buyerPhone || '').trim(),
+      buyerAddress: String(payload.buyerAddress || '').trim(),
+      buyerGstin: String(payload.buyerGstin || '').trim(),
+      taxMode: payload.taxMode === 'igst' ? 'igst' : 'cgst_sgst',
+      gstRate,
+      items,
+      subtotal,
+      taxAmount,
+      grandTotal,
+      notes: String(payload.notes || '').trim(),
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    };
+    list.push(rec);
+    writeJSON(KEYS.invoices, list);
+    return { invoice: rec };
+  },
+
+  deleteInvoice: async (id: string) => {
+    if (await isRemoteDbActive()) {
+      await apiFetch(`/api/invoices?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      return { ok: true };
+    }
+    const list = getAllInvoicesLocal().filter((r) => r.id !== id);
+    writeJSON(KEYS.invoices, list);
     return { ok: true };
   },
 
@@ -1786,6 +1881,7 @@ export const api = {
       procurements: getAllProcurementsLocal(),
       vehicles: getAllVehiclesLocal(),
       exports: getAllExportsLocal(),
+      invoices: getAllInvoicesLocal(),
       settings: getStoredSettings(),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -1806,6 +1902,7 @@ export const api = {
     writeJSON(KEYS.procurements, Array.isArray(data.procurements) ? data.procurements : []);
     writeJSON(KEYS.vehicles, Array.isArray(data.vehicles) ? data.vehicles : []);
     writeJSON(KEYS.exports, Array.isArray(data.exports) ? data.exports : []);
+    writeJSON(KEYS.invoices, Array.isArray(data.invoices) ? data.invoices : []);
     if (data.settings && typeof data.settings === 'object') {
       writeJSON(KEYS.settings, { ...DEFAULT_SETTINGS, ...data.settings });
     }

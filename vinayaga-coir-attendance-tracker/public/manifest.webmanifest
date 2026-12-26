@@ -1,0 +1,25 @@
+{
+  "name": "Vinayaga Coir Products",
+  "short_name": "Vinayaga Coir",
+  "description": "Attendance, Salary, Husk Purchase, Vehicle Expenses, Exports & GST Billing for Vinayaga Coir Products (Owner: G Senthilkumar).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F8F3EA",
+  "theme_color": "#163723",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

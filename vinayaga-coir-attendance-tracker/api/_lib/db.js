@@ -138,6 +138,28 @@ export async function ensureSchema() {
     )
   `);
 
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS invoices (
+      id VARCHAR(32) PRIMARY KEY,
+      invoice_no VARCHAR(40) NOT NULL,
+      date VARCHAR(20) NOT NULL,
+      company_gstin VARCHAR(40) DEFAULT '',
+      company_address TEXT,
+      buyer_name VARCHAR(150) NOT NULL,
+      buyer_phone VARCHAR(40) DEFAULT '',
+      buyer_address TEXT,
+      buyer_gstin VARCHAR(40) DEFAULT '',
+      tax_mode VARCHAR(20) DEFAULT 'cgst_sgst',
+      gst_rate DECIMAL(5,2) DEFAULT 5,
+      items_json LONGTEXT,
+      subtotal DECIMAL(12,2) DEFAULT 0,
+      tax_amount DECIMAL(12,2) DEFAULT 0,
+      grand_total DECIMAL(12,2) DEFAULT 0,
+      notes TEXT,
+      created_at VARCHAR(40) DEFAULT ''
+    )
+  `);
+
   // Seed default workers only if table is completely empty
   const [rows] = await db.query('SELECT COUNT(*) AS cnt FROM workers');
   if (Number(rows[0]?.cnt || 0) === 0) {

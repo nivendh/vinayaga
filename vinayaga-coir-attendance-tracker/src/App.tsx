@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   Download,
+  FileText,
   Fuel,
   LayoutDashboard,
   LogOut,
@@ -21,6 +22,7 @@ import {
   AppSettings,
   AttendanceEntry,
   ExportRecord,
+  GstInvoice,
   HealthInfo,
   MonthlySummaryResponse,
   ProcurementRecord,
@@ -35,6 +37,7 @@ import { AdvancesView } from './components/AdvancesView';
 import { ProcurementView } from './components/ProcurementView';
 import { VehicleView } from './components/VehicleView';
 import { ExportsView } from './components/ExportsView';
+import { GstBillingView } from './components/GstBillingView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { LoginView } from './components/LoginView';
@@ -47,6 +50,7 @@ type Tab =
   | 'procurements'
   | 'vehicles'
   | 'exports'
+  | 'billing'
   | 'reports'
   | 'settings';
 
@@ -79,6 +83,7 @@ export default function App() {
   const [procurements, setProcurements] = useState<ProcurementRecord[]>([]);
   const [vehicleLogs, setVehicleLogs] = useState<VehicleLogRecord[]>([]);
   const [exportsList, setExportsList] = useState<ExportRecord[]>([]);
+  const [invoices, setInvoices] = useState<GstInvoice[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 
   const [attendanceDate, setAttendanceDate] = useState(today);
@@ -160,6 +165,15 @@ export default function App() {
       setExportsList(res.exports);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Failed to load exports');
+    }
+  }, [showToast]);
+
+  const refreshInvoices = useCallback(async () => {
+    try {
+      const res = await api.getInvoices();
+      setInvoices(res.invoices);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Failed to load invoices');
     }
   }, [showToast]);
 
@@ -254,6 +268,7 @@ export default function App() {
     refreshProcurements();
     refreshVehicleLogs();
     refreshExports();
+    refreshInvoices();
     refreshSettings();
     loadAttendance(today);
     loadWeeklySummary(today);
@@ -266,6 +281,7 @@ export default function App() {
     refreshProcurements,
     refreshVehicleLogs,
     refreshExports,
+    refreshInvoices,
     refreshSettings,
     loadAttendance,
     loadWeeklySummary,
@@ -614,7 +630,8 @@ export default function App() {
     { id: 'procurements', label: 'மட்ட கொழுமுதல்', icon: Package },
     { id: 'vehicles', label: 'வண்டி Diesel/Service', icon: Fuel },
     { id: 'exports', label: 'Exports (Peat/Coir)', icon: Truck },
-    { id: 'reports', label: 'Salary & Reports', icon: BarChart3 },
+    { id: 'billing', label: 'GST Billing', icon: FileText },
+    { id: 'reports', label: 'Salary & P/L', icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -650,6 +667,18 @@ export default function App() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <button
+            onClick={() => setTab('billing')}
+            className={`rounded-xl p-2 transition ${
+              tab === 'billing'
+                ? 'bg-coir-600 text-white'
+                : 'text-cream-200 hover:bg-palm-800 hover:text-white'
+            }`}
+            title="GST Billing"
+            aria-label="GST Billing"
+          >
+            <FileText className="h-4 w-4" />
+          </button>
           <button
             onClick={() => setTab('reports')}
             className={`rounded-xl p-2 transition ${
@@ -873,6 +902,23 @@ export default function App() {
               }}
             />
           )}
+          {tab === 'billing' && (
+            <GstBillingView
+              today={today}
+              invoices={invoices}
+              onAdd={async (payload) => {
+                const res = await api.addInvoice(payload);
+                showToast('success', `Invoice ${res.invoice.invoiceNo} saved`);
+                await refreshInvoices();
+                return res.invoice;
+              }}
+              onDelete={async (id) => {
+                await api.deleteInvoice(id);
+                showToast('success', 'Invoice deleted');
+                await refreshInvoices();
+              }}
+            />
+          )}
           {tab === 'reports' && (
             <ReportsView
               today={today}
@@ -882,6 +928,9 @@ export default function App() {
               month={reportMonth}
               summary={summary}
               loadingMonthly={loadingSummary}
+              procurements={procurements}
+              vehicleLogs={vehicleLogs}
+              exportsList={exportsList}
               onWeekChange={handleWeekChange}
               onMonthChange={handleMonthChange}
               onDownloadExcel={handleDownloadExcel}

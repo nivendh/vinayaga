@@ -1,14 +1,6 @@
 /**
- * Vinayaga Coir Products — Google Apps Script Sync Receiver
+ * Vinayaga Coir Products — Google Apps Script Sync Receiver (All 8 Sheets)
  * Owner: G Senthilkumar
- *
- * Setup (2 minutes):
- * 1. Delete `function myFunction() {}` and paste this entire code
- * 2. Click the Save icon (Ctrl+S)
- * 3. Click Deploy -> New deployment -> Web app
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 4. Copy the Web app URL (already saved in the app!)
  */
 
 function doPost(e) {
@@ -181,6 +173,106 @@ function doPost(e) {
         s.estimatedPay || 0,
         s.advance || 0,
         s.netPay || 0,
+      ]);
+    });
+
+    // 6. Husk Purchase sheet (மட்ட கொழுமுதல்)
+    var huskSheet = getOrCreateSheet(ss, 'Husk Purchase');
+    huskSheet.clearContents();
+    huskSheet.appendRow([
+      'ID',
+      'Date',
+      'Supplier',
+      'Phone',
+      'Place',
+      'Qty',
+      'Unit',
+      'Rate',
+      'Total',
+      'Paid',
+      'Balance',
+      'Notes',
+    ]);
+    (payload.procurements || []).forEach(function (p) {
+      huskSheet.appendRow([
+        p.id || '',
+        p.date || '',
+        p.supplierName || '',
+        p.supplierPhone || '',
+        p.place || '',
+        p.quantity || 0,
+        p.unit || '',
+        p.rate || 0,
+        p.totalAmount || 0,
+        p.paidAmount || 0,
+        p.balanceAmount || 0,
+        p.notes || '',
+      ]);
+    });
+
+    // 7. Vehicle Diesel & Service sheet (வண்டி டீசல் & சர்வீசஸ்)
+    var vehSheet = getOrCreateSheet(ss, 'Vehicle Diesel & Service');
+    vehSheet.clearContents();
+    vehSheet.appendRow([
+      'ID',
+      'Date',
+      'Category',
+      'Vehicle No',
+      'Liters',
+      'Service Type',
+      'Bunk / Workshop',
+      'Total',
+      'Paid',
+      'Balance',
+      'Notes',
+    ]);
+    (payload.vehicles || []).forEach(function (v) {
+      vehSheet.appendRow([
+        v.id || '',
+        v.date || '',
+        v.category || '',
+        v.vehicleNo || '',
+        v.liters || 0,
+        v.serviceType || '',
+        v.workshopOrBunk || '',
+        v.totalAmount || 0,
+        v.paidAmount || 0,
+        v.balanceAmount || 0,
+        v.notes || '',
+      ]);
+    });
+
+    // 8. Exports sheet (Peat Cake / Panji Kattu / Coir)
+    var expSheet = getOrCreateSheet(ss, 'Exports');
+    expSheet.clearContents();
+    expSheet.appendRow([
+      'ID',
+      'Date',
+      'Export Type',
+      'Buyer / Party',
+      'Phone',
+      'Qty',
+      'Unit',
+      'Rate',
+      'Total',
+      'Received',
+      'Pending',
+      'Notes',
+    ]);
+    (payload.exports || []).forEach(function (ex) {
+      expSheet.appendRow([
+        ex.id || '',
+        ex.date || '',
+        ex.exportType || '',
+        ex.buyerName || '',
+        ex.buyerPhone || '',
+        ex.quantity || 0,
+        ex.unit || '',
+        ex.rate || 0,
+        ex.totalAmount || 0,
+        ex.paidAmount || 0,
+        ex.balanceAmount || 0,
+        ex.notes || '',
       ]);
     });
 
