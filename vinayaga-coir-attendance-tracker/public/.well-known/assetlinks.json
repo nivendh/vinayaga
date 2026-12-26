@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.vinayaga_coir.twa",
+        "sha256_cert_fingerprints": ["F4:14:58:4B:00:57:1F:51:60:25:C3:F3:6F:E5:CD:7F:35:96:92:64:CC:D0:82:44:13:2A:93:A0:30:46:C4:8E"]
+      }
+    }]
