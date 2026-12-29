@@ -7,12 +7,14 @@ import {
   FileText,
   Fuel,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Package,
   Settings,
   Truck,
   Users,
   Wallet,
+  X,
   XCircle,
 } from 'lucide-react';
 import { api, SESSION_IDLE_TIMEOUT_MS } from './api/client';
@@ -77,6 +79,7 @@ export default function App() {
   const [admin, setAdmin] = useState<AdminInfo | null>(null);
 
   const [tab, setTab] = useState<Tab>('dashboard');
+  const [moreOpen, setMoreOpen] = useState(false);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [advances, setAdvances] = useState<AdvanceRecord[]>([]);
@@ -612,7 +615,7 @@ export default function App() {
 
   if (authChecking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-900 text-sm text-slate-300">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-600">
         Loading Vinayaga Coir Products...
       </div>
     );
@@ -622,90 +625,105 @@ export default function App() {
     return <LoginView onLogin={handleLogin} />;
   }
 
-  const navItems: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'attendance', label: 'Mark Attendance', icon: CalendarCheck },
-    { id: 'workers', label: 'Workers', icon: Users },
-    { id: 'advances', label: 'Advances', icon: Wallet },
-    { id: 'procurements', label: 'மட்ட கொழுமுதல்', icon: Package },
-    { id: 'vehicles', label: 'வண்டி Diesel/Service', icon: Fuel },
-    { id: 'exports', label: 'Exports (Peat/Coir)', icon: Truck },
-    { id: 'billing', label: 'GST Billing', icon: FileText },
-    { id: 'reports', label: 'Salary & P/L', icon: BarChart3 },
-    { id: 'settings', label: 'Settings', icon: Settings },
+  const navigate = (next: Tab) => {
+    setTab(next);
+    setMoreOpen(false);
+  };
+
+  const navGroups: Array<{
+    title: string;
+    items: Array<{ id: Tab; label: string; sub?: string; icon: typeof LayoutDashboard }>;
+  }> = [
+    {
+      title: 'Attendance & Payroll',
+      items: [
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'attendance', label: 'Mark Attendance', sub: 'வருகை பதிவு', icon: CalendarCheck },
+        { id: 'workers', label: 'Workers', sub: 'தொழிலாளர்கள்', icon: Users },
+        { id: 'advances', label: 'Advances', sub: 'முன்பணம்', icon: Wallet },
+        { id: 'reports', label: 'Salary & P/L', sub: 'சம்பளம் / லாபம்', icon: BarChart3 },
+      ],
+    },
+    {
+      title: 'Business & Exports',
+      items: [
+        { id: 'procurements', label: 'Husk Purchase', sub: 'மட்ட கொழுமுதல்', icon: Package },
+        { id: 'vehicles', label: 'Vehicle Expenses', sub: 'வண்டி டீசல்/சர்வீஸ்', icon: Fuel },
+        { id: 'exports', label: 'Exports', sub: 'Peat / Panji / Coir', icon: Truck },
+        { id: 'billing', label: 'GST Billing', sub: 'Tax Invoices', icon: FileText },
+      ],
+    },
+    {
+      title: 'System',
+      items: [
+        { id: 'settings', label: 'Settings & Backup', icon: Settings },
+      ],
+    },
   ];
 
-  const mobileNavItems: Array<{
+  const mobilePrimaryTabs: Array<{
     id: Tab;
     label: string;
     icon: typeof LayoutDashboard;
   }> = [
     { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
     { id: 'attendance', label: 'Attend', icon: CalendarCheck },
-    { id: 'procurements', label: 'மட்ட', icon: Package },
-    { id: 'vehicles', label: 'வண்டி', icon: Fuel },
-    { id: 'exports', label: 'Exports', icon: Truck },
+    { id: 'workers', label: 'Workers', icon: Users },
+    { id: 'reports', label: 'Salary', icon: BarChart3 },
   ];
 
+  const moreMenuTabs: Array<{
+    id: Tab;
+    label: string;
+    ta: string;
+    icon: typeof LayoutDashboard;
+    tone: string;
+  }> = [
+    { id: 'advances', label: 'Advances', ta: 'முன்பணம்', icon: Wallet, tone: 'bg-amber-50 text-amber-700' },
+    { id: 'procurements', label: 'Husk Purchase', ta: 'மட்ட கொழுமுதல்', icon: Package, tone: 'bg-emerald-50 text-emerald-700' },
+    { id: 'vehicles', label: 'Vehicle Logs', ta: 'வண்டி டீசல்/சர்வீஸ்', icon: Fuel, tone: 'bg-sky-50 text-sky-700' },
+    { id: 'exports', label: 'Exports', ta: 'Peat · Panji · Coir', icon: Truck, tone: 'bg-teal-50 text-teal-700' },
+    { id: 'billing', label: 'GST Billing', ta: 'வரி பில் / PDF', icon: FileText, tone: 'bg-indigo-50 text-indigo-700' },
+    { id: 'settings', label: 'Settings', ta: 'Sync & Backup', icon: Settings, tone: 'bg-slate-100 text-slate-700' },
+  ];
+
+  const isMoreTabActive = moreMenuTabs.some((m) => m.id === tab);
+
   return (
-    <div className="min-h-screen bg-cream-100 text-coir-950 lg:flex">
-      {/* Mobile Sticky Top Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-palm-800 bg-palm-950 px-4 py-3 text-white shadow-md lg:hidden">
-        <div className="flex min-w-0 items-center gap-2.5">
+    <div className="min-h-screen text-slate-900 lg:flex">
+      {/* Mobile Sticky Clean White Top Header */}
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200/90 bg-white/95 px-4 py-3 backdrop-blur-md lg:hidden">
+        <button
+          onClick={() => navigate('dashboard')}
+          className="flex min-w-0 items-center gap-2.5 text-left"
+        >
           <img
             src="/logo.png"
             alt="Vinayaga Coir Products logo"
-            className="h-9 w-9 shrink-0 rounded-full bg-cream-50 object-contain p-0.5 ring-2 ring-coir-300/60"
+            className="h-9 w-9 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-sm"
           />
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold leading-tight text-white">
+            <p className="truncate text-sm font-bold leading-tight text-slate-900">
               Vinayaga Coir Products
             </p>
-            <p className="truncate text-[11px] text-palm-200">
-              Owner: G Senthilkumar
+            <p className="truncate text-[11px] font-medium text-emerald-700">
+              G Senthilkumar
             </p>
           </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
+        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
-            onClick={() => setTab('billing')}
-            className={`rounded-xl p-2 transition ${
-              tab === 'billing'
-                ? 'bg-coir-600 text-white'
-                : 'text-cream-200 hover:bg-palm-800 hover:text-white'
-            }`}
-            title="GST Billing"
-            aria-label="GST Billing"
+            onClick={handleDownloadExcel}
+            className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-95"
+            title="Export Excel"
+            aria-label="Export Excel"
           >
-            <FileText className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => setTab('reports')}
-            className={`rounded-xl p-2 transition ${
-              tab === 'reports'
-                ? 'bg-coir-600 text-white'
-                : 'text-cream-200 hover:bg-palm-800 hover:text-white'
-            }`}
-            title="Salary & Reports"
-            aria-label="Salary & Reports"
-          >
-            <BarChart3 className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => setTab('settings')}
-            className={`rounded-xl p-2 transition ${
-              tab === 'settings'
-                ? 'bg-coir-600 text-white'
-                : 'text-cream-200 hover:bg-palm-800 hover:text-white'
-            }`}
-            title="Settings & Backup"
-            aria-label="Settings & Backup"
-          >
-            <Settings className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5 text-emerald-700" />
+            <span>Excel</span>
           </button>
           <button
             onClick={handleLogout}
-            className="rounded-xl p-2 text-cream-200 transition hover:bg-palm-800 hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-rose-50 hover:text-rose-600 active:scale-95"
             title="Sign out"
             aria-label="Sign out"
           >
@@ -714,96 +732,122 @@ export default function App() {
         </div>
       </header>
 
-      {/* Desktop Sidebar */}
-      <aside className="hidden bg-palm-950 text-cream-100 lg:flex lg:min-h-screen lg:w-64 lg:flex-col lg:border-r lg:border-palm-900">
-        <div className="flex items-center gap-3 px-5 py-5">
+      {/* Desktop Crisp White Executive Sidebar */}
+      <aside className="hidden border-r border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col">
+        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
           <img
             src="/logo.png"
             alt="Vinayaga Coir Products logo"
-            className="h-11 w-11 shrink-0 rounded-full bg-cream-50 object-contain p-0.5 shadow-sm ring-2 ring-coir-300/60"
+            className="h-11 w-11 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-sm"
           />
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-white">
-              Vinayaga Coir Products
+            <p className="truncate text-sm font-bold tracking-tight text-slate-900">
+              Vinayaga Coir
             </p>
-            <p className="truncate text-[11px] font-medium text-palm-300">
+            <p className="truncate text-[11px] font-semibold text-emerald-700">
               Fibers · Ropes · Peat
             </p>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setTab(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                  active
-                    ? 'bg-coir-600 text-white shadow-sm'
-                    : 'text-cream-200/90 hover:bg-palm-900 hover:text-white'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {item.label}
-              </button>
-            );
-          })}
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          {navGroups.map((group) => (
+            <div key={group.title}>
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                {group.title}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => navigate(item.id)}
+                      className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-all ${
+                        active
+                          ? 'bg-emerald-700 text-white shadow-sm shadow-emerald-900/15'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      }`}
+                    >
+                      <Icon
+                        className={`h-[18px] w-[18px] shrink-0 transition ${
+                          active ? 'text-emerald-100' : 'text-slate-400 group-hover:text-emerald-700'
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate leading-tight">{item.label}</div>
+                        {item.sub && (
+                          <div
+                            className={`truncate text-[10px] font-medium ${
+                              active ? 'text-emerald-100/90' : 'text-slate-400'
+                            }`}
+                          >
+                            {item.sub}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div className="space-y-2.5 border-t border-palm-900 p-4">
-          <div className="rounded-2xl border border-palm-800 bg-palm-900/70 p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-palm-300">
-              Spreadsheet Export
-            </p>
-            <p className="mt-0.5 truncate text-xs text-cream-200">
-              5 Sheets · Auto-Saved
-            </p>
+        <div className="space-y-2.5 border-t border-slate-100 bg-slate-50/70 p-3.5">
+          <button
+            onClick={handleDownloadExcel}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 active:scale-[0.98]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export Excel (.xlsx)
+          </button>
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <img
+                src="/owner.jpg"
+                alt="G Senthilkumar"
+                className="h-8 w-8 shrink-0 rounded-full object-cover object-top ring-1 ring-slate-200"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-900">
+                  G Senthilkumar
+                </p>
+                <p className="truncate text-[10px] font-medium text-slate-500">
+                  Owner · {admin.username}
+                </p>
+              </div>
+            </div>
             <button
-              onClick={handleDownloadExcel}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-palm-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-palm-500"
+              onClick={handleLogout}
+              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+              title="Sign Out"
+              aria-label="Sign Out"
             >
-              <Download className="h-3.5 w-3.5" />
-              Export Excel (.xlsx)
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
-          <div className="flex items-center gap-2.5 rounded-xl bg-palm-900/50 px-3 py-2.5">
-            <img
-              src="/owner.jpg"
-              alt="G Senthilkumar"
-              className="h-8 w-8 rounded-full object-cover object-top ring-2 ring-coir-300/60"
-            />
-            <div className="min-w-0">
-              <p className="truncate text-xs font-bold text-white">
-                G Senthilkumar
-              </p>
-              <p className="text-[11px] text-palm-300">Company Owner</p>
-            </div>
-          </div>
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-palm-800 px-3 py-2 text-xs font-semibold text-cream-200 transition hover:bg-palm-900 hover:text-white"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out ({admin.username})
-          </button>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-4 pb-24 lg:p-8 lg:pb-8">
-        <div className="mx-auto max-w-6xl">
+      <main className="flex-1 p-4 pb-24 lg:p-8 lg:pb-10">
+        <div key={tab} className="mx-auto max-w-6xl animate-fade-up">
           {tab === 'dashboard' && (
             <DashboardView
               today={today}
               entries={todayEntries}
               totalWorkers={workers.length}
               health={health}
-              onGoToAttendance={() => setTab('attendance')}
-              onGoToWorkers={() => setTab('workers')}
-              onGoToAdvances={() => setTab('advances')}
+              onGoToAttendance={() => navigate('attendance')}
+              onGoToWorkers={() => navigate('workers')}
+              onGoToAdvances={() => navigate('advances')}
+              onGoToProcurements={() => navigate('procurements')}
+              onGoToVehicles={() => navigate('vehicles')}
+              onGoToExports={() => navigate('exports')}
+              onGoToBilling={() => navigate('billing')}
+              onGoToReports={() => navigate('reports')}
               onDownloadExcel={handleDownloadExcel}
             />
           )}
@@ -954,41 +998,139 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation Bar */}
       <nav
         aria-label="Primary navigation"
-        className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-coir-200 bg-cream-50/95 shadow-[0_-4px_16px_rgba(44,26,15,0.08)] backdrop-blur lg:hidden"
+        className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200/90 bg-white/95 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur-md lg:hidden"
       >
-        {mobileNavItems.map((item) => {
+        {mobilePrimaryTabs.map((item) => {
           const Icon = item.icon;
-          const active = tab === item.id;
+          const active = tab === item.id && !moreOpen;
           return (
             <button
               key={item.id}
-              onClick={() => setTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold transition ${
-                active ? 'text-palm-800' : 'text-coir-500 active:text-coir-900'
+              onClick={() => navigate(item.id)}
+              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold transition active:scale-95 ${
+                active ? 'text-emerald-800' : 'text-slate-500'
               }`}
             >
               <span
-                className={`flex h-7 w-11 items-center justify-center rounded-full transition ${
-                  active ? 'bg-palm-100 text-palm-800' : ''
+                className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
+                  active ? 'bg-emerald-100 text-emerald-800' : ''
                 }`}
               >
-                <Icon className="h-[18px] w-[18px]" />
+                <Icon className="h-[19px] w-[19px]" />
               </span>
               <span className="truncate">{item.label}</span>
             </button>
           );
         })}
+        <button
+          onClick={() => setMoreOpen((v) => !v)}
+          className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold transition active:scale-95 ${
+            moreOpen || isMoreTabActive ? 'text-emerald-800' : 'text-slate-500'
+          }`}
+        >
+          <span
+            className={`flex h-7 w-12 items-center justify-center rounded-full transition ${
+              moreOpen || isMoreTabActive ? 'bg-emerald-100 text-emerald-800' : ''
+            }`}
+          >
+            <LayoutGrid className="h-[19px] w-[19px]" />
+          </span>
+          <span>More</span>
+        </button>
       </nav>
+
+      {/* Mobile Collapsible "More" Drawer Sheet */}
+      {moreOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-slate-900/40 backdrop-blur-[2px] animate-fade-in lg:hidden"
+          onClick={() => setMoreOpen(false)}
+        >
+          <div
+            className="pb-safe w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 shadow-2xl animate-slide-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">More Menu</h2>
+                <p className="text-xs text-slate-500">
+                  All business tools · அனைத்து பிரிவுகள்
+                </p>
+              </div>
+              <button
+                onClick={() => setMoreOpen(false)}
+                className="rounded-xl bg-slate-100 p-2 text-slate-600 transition active:scale-95"
+                aria-label="Close menu"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {moreMenuTabs.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => navigate(item.id)}
+                    className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition active:scale-[0.98] ${
+                      active
+                        ? 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600/20'
+                        : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${item.tone}`}>
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-900">
+                        {item.label}
+                      </p>
+                      <p className="truncate text-[11px] font-medium text-slate-500">
+                        {item.ta}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4">
+              <button
+                onClick={() => {
+                  setMoreOpen(false);
+                  handleDownloadExcel();
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
+              >
+                <Download className="h-4 w-4" />
+                Export Excel
+              </button>
+              <button
+                onClick={() => {
+                  setMoreOpen(false);
+                  handleLogout();
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-bold text-rose-600 active:scale-[0.98]"
+              >
+                <LogOut className="h-4 w-4" />
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-20 left-4 right-4 z-50 flex items-center gap-2.5 rounded-2xl border border-coir-200 bg-white px-4 py-3 text-sm font-medium shadow-xl shadow-coir-900/15 lg:bottom-5 lg:left-auto lg:right-5 lg:max-w-md">
+        <div className="fixed bottom-20 left-4 right-4 z-50 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium shadow-xl animate-fade-up lg:bottom-5 lg:left-auto lg:right-5 lg:max-w-md">
           {toast.type === 'success' ? (
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-palm-600" />
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
           ) : (
             <XCircle className="h-5 w-5 shrink-0 text-rose-600" />
           )}
-          <span className="text-coir-950">{toast.message}</span>
+          <span className="text-slate-900">{toast.message}</span>
         </div>
       )}
     </div>

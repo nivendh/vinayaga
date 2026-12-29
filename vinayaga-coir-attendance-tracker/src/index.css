@@ -10,9 +10,15 @@
 
   body {
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    background-color: #f8f3ea;
-    color: #2c1a0f;
+    background-color: #f4f7f6;
+    background-image:
+      radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.06) 0px, transparent 42%),
+      radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 38%),
+      radial-gradient(at 50% 100%, rgba(5, 150, 105, 0.04) 0px, transparent 45%);
+    background-attachment: fixed;
+    color: #0f172a;
     overscroll-behavior-y: contain;
+    -webkit-font-smoothing: antialiased;
   }
 
   /* Prevent iOS Safari zoom when focusing inputs on mobile */
@@ -30,11 +36,27 @@
 }
 
 .brand-hero {
-  background: linear-gradient(135deg, #163723 0%, #26693e 55%, #5d3922 100%);
+  background:
+    radial-gradient(circle at 85% 20%, rgba(52, 211, 153, 0.24) 0%, transparent 45%),
+    radial-gradient(circle at 12% 90%, rgba(16, 185, 129, 0.18) 0%, transparent 45%),
+    linear-gradient(135deg, #022c22 0%, #065f46 54%, #047857 100%);
 }
 
 .brand-login-bg {
-  background: radial-gradient(circle at top left, #dceee1 0%, #f8f3ea 45%, #e7d5bc 100%);
+  background-color: #eef4f2;
+  background-image:
+    radial-gradient(at 10% 12%, rgba(16, 185, 129, 0.16) 0px, transparent 48%),
+    radial-gradient(at 90% 88%, rgba(6, 95, 70, 0.14) 0px, transparent 48%),
+    radial-gradient(at 80% 10%, rgba(56, 189, 248, 0.08) 0px, transparent 40%);
+}
+
+@layer components {
+  .exec-card {
+    @apply rounded-2xl border border-slate-200/80 bg-white/95 shadow-card backdrop-blur-sm transition-all duration-200;
+  }
+  .exec-card-hover {
+    @apply hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-card-hover;
+  }
 }
 
 @media print {
