@@ -8,6 +8,7 @@ function mapExpense(r) {
     description: r.description || '',
     amount: Number(r.amount) || 0,
     paidTo: r.paid_to || '',
+    paymentStatus: r.payment_status === 'Pending' ? 'Pending' : 'Paid',
     notes: r.notes || '',
     createdAt: r.created_at || '',
   };
@@ -25,7 +26,15 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
-    const { date, category, description, amount, paidTo, notes } = req.body || {};
+    const {
+      date,
+      category,
+      description,
+      amount,
+      paidTo,
+      paymentStatus,
+      notes,
+    } = req.body || {};
     const amt = Number(amount);
     if (!amt || amt <= 0) {
       return res.status(400).json({ error: 'Amount must be greater than 0.' });
@@ -33,6 +42,7 @@ export default async function handler(req, res) {
     const cat = String(category || 'Other').trim();
     const desc = String(description || '').trim();
     const to = String(paidTo || '').trim();
+    const status = paymentStatus === 'Pending' ? 'Pending' : 'Paid';
     const note = String(notes || '').trim();
 
     const [all] = await db.query('SELECT id FROM daily_expenses');
@@ -47,9 +57,9 @@ export default async function handler(req, res) {
     const createdAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
     await db.query(
-      `INSERT INTO daily_expenses (id, date, category, description, amount, paid_to, notes, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, validDate, cat, desc, amt, to, note, createdAt]
+      `INSERT INTO daily_expenses (id, date, category, description, amount, paid_to, payment_status, notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, validDate, cat, desc, amt, to, status, note, createdAt]
     );
     return res.status(201).json({
       expense: {
@@ -59,10 +69,25 @@ export default async function handler(req, res) {
         description: desc,
         amount: amt,
         paidTo: to,
+        paymentStatus: status,
         notes: note,
         createdAt,
       },
     });
+  }
+
+  if (req.method === 'PATCH') {
+    const { id, paymentStatus } = req.body || {};
+    const cleanId = String(id || '').trim();
+    if (!cleanId) {
+      return res.status(400).json({ error: 'Expense ID is required.' });
+    }
+    const status = paymentStatus === 'Pending' ? 'Pending' : 'Paid';
+    await db.query('UPDATE daily_expenses SET payment_status = ? WHERE id = ?', [
+      status,
+      cleanId,
+    ]);
+    return res.status(200).json({ ok: true, id: cleanId, paymentStatus: status });
   }
 
   if (req.method === 'DELETE') {
