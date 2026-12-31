@@ -36,10 +36,7 @@ function shiftDate(iso: string, deltaDays: number) {
 
 function calcPreviewHours(checkIn: string, checkOut: string, status: string) {
   if (status === 'Absent' || status === 'Leave' || !status) return null;
-  if (!checkIn || !checkOut) {
-    if (status === 'Half Day') return { hours: 4, ot: 0 };
-    return { hours: 8, ot: 0 };
-  }
+  if (!checkIn || !checkOut) return null;
   const [inH, inM] = checkIn.split(':').map(Number);
   const [outH, outM] = checkOut.split(':').map(Number);
   const diff = outH * 60 + outM - (inH * 60 + inM);
@@ -85,9 +82,6 @@ export function AttendanceView({
     if (status === 'Absent' || status === 'Leave') {
       patch.checkIn = '';
       patch.checkOut = '';
-    } else if (!entry.checkIn && !entry.checkOut) {
-      patch.checkIn = status === 'Late' ? '09:30' : '09:00';
-      patch.checkOut = status === 'Half Day' ? '13:00' : '17:00';
     }
     onUpdateEntry(entry.workerId, patch);
   };

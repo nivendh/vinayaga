@@ -8,6 +8,7 @@ import {
   Download,
   FileText,
   Fuel,
+  MessageCircle,
   Package,
   Receipt,
   Truck,
@@ -35,6 +36,7 @@ interface DashboardViewProps {
   onGoToBilling: () => void;
   onGoToReports: () => void;
   onDownloadExcel: () => void;
+  onOpenOwnerReport: () => void;
 }
 
 function getInitials(name: string) {
@@ -73,6 +75,7 @@ export function DashboardView({
   onGoToBilling,
   onGoToReports,
   onDownloadExcel,
+  onOpenOwnerReport,
 }: DashboardViewProps) {
   const present = entries.filter((e) => e.status === 'Present').length;
   const late = entries.filter((e) => e.status === 'Late').length;
@@ -197,6 +200,13 @@ export function DashboardView({
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-2.5">
+            <button
+              onClick={onOpenOwnerReport}
+              className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-400/20 px-4 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-emerald-400/30 active:scale-[0.98]"
+            >
+              <MessageCircle className="h-4 w-4 text-emerald-200" />
+              Send Report
+            </button>
             <button
               onClick={onDownloadExcel}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-[0.98]"
