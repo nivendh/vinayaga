@@ -10,6 +10,9 @@ import {
   ExportType,
   GstInvoice,
   HealthInfo,
+  MonthlyMatrixDay,
+  MonthlyMatrixResponse,
+  MonthlyMatrixRow,
   MonthlySummaryResponse,
   ProcurementRecord,
   StockItem,
@@ -1418,6 +1421,146 @@ export const api = {
     );
   },
 
+  getMonthlyMatrix: async (month: string): Promise<MonthlyMatrixResponse> => {
+    const safeMonth = /^\d{4}-\d{2}$/.test(month) ? month : getTodayISO().slice(0, 7);
+    const [year, mon] = safeMonth.split('-').map(Number);
+    const daysInMonth = new Date(year, mon, 0).getDate();
+    const weekdayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const days: MonthlyMatrixDay[] = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dt = new Date(year, mon - 1, d);
+      const dow = dt.getDay();
+      const iso = `${year}-${String(mon).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      days.push({ day: d, date: iso, weekday: weekdayLetters[dow], isSunday: dow === 0 });
+    }
+
+    let workers: Worker[];
+    let records: StoredAttendanceRecord[];
+    if (await isRemoteDbActive()) {
+      const [wRes, aRes] = await Promise.all([
+        apiFetch<{ workers: Worker[] }>('/api/workers'),
+        apiFetch<{ records: StoredAttendanceRecord[] }>('/api/attendance'),
+      ]);
+      workers = wRes.workers;
+      records = aRes.records;
+    } else {
+      workers = getAllWorkersLocal();
+      records = getAllAttendanceLocal();
+    }
+
+    const monthRecords = records.filter((r) => String(r.date || '').startsWith(safeMonth));
+    const recByWorker = new Map<string, Record<string, AttendanceStatus>>();
+    for (const r of monthRecords) {
+      if (!recByWorker.has(r.workerId)) recByWorker.set(r.workerId, {});
+      recByWorker.get(r.workerId)![r.date] = r.status;
+    }
+
+    const rows: MonthlyMatrixRow[] = workers
+      .filter((w) => w.status === 'Active' || recByWorker.has(w.id))
+      .map((w) => {
+        const byDate = recByWorker.get(w.id) || {};
+        let present = 0;
+        let late = 0;
+        let halfDay = 0;
+        let leave = 0;
+        let absent = 0;
+        for (const status of Object.values(byDate)) {
+          if (status === 'Present') present++;
+          else if (status === 'Late') late++;
+          else if (status === 'Half Day') halfDay++;
+          else if (status === 'Leave') leave++;
+          else if (status === 'Absent') absent++;
+        }
+        const totalDays = Math.round((present + late + halfDay * 0.5) * 10) / 10;
+        return {
+          workerId: w.id,
+          name: w.name,
+          role: w.role || '',
+          status: w.status,
+          byDate,
+          present,
+          late,
+          halfDay,
+          leave,
+          absent,
+          totalDays,
+        };
+      });
+
+    return { month: safeMonth, days, rows };
+  },
+
+  downloadMonthlyMatrixExcel: async (month: string) => {
+    const matrix = await api.getMonthlyMatrix(month);
+    const wb = new ExcelJS.Workbook();
+    wb.creator = COMPANY_NAME;
+    const ws = wb.addWorksheet(`Attendance ${matrix.month}`);
+
+    const headerRow = ws.addRow([
+      'Worker Name',
+      ...matrix.days.map((d) => `${d.day} (${d.weekday})`),
+      'P',
+      'A',
+      'L',
+      'HD',
+      'LV',
+      'Total Days',
+    ]);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.alignment = { horizontal: 'center', vertical: 'middle' };
+    headerRow.eachCell((cell) => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF065F46' } };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      };
+    });
+
+    const shortMap: Record<AttendanceStatus, string> = {
+      Present: 'P',
+      Absent: 'A',
+      Late: 'L',
+      'Half Day': 'HD',
+      Leave: 'LV',
+    };
+
+    for (const r of matrix.rows) {
+      const row = ws.addRow([
+        `${r.name} (${r.workerId})`,
+        ...matrix.days.map((d) => (r.byDate[d.date] ? shortMap[r.byDate[d.date]] : '')),
+        r.present,
+        r.absent,
+        r.late,
+        r.halfDay,
+        r.leave,
+        r.totalDays,
+      ]);
+      row.alignment = { horizontal: 'center', vertical: 'middle' };
+      row.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+      row.getCell(1).font = { bold: true };
+      matrix.days.forEach((d, idx) => {
+        const st = r.byDate[d.date];
+        const cell = row.getCell(idx + 2);
+        if (st && STATUS_STYLES[st]) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: STATUS_STYLES[st].fill } };
+          cell.font = { bold: true, color: { argb: STATUS_STYLES[st].font } };
+        }
+      });
+    }
+
+    ws.getColumn(1).width = 26;
+    for (let i = 2; i <= matrix.days.length + 1; i++) ws.getColumn(i).width = 6;
+    for (let i = matrix.days.length + 2; i <= matrix.days.length + 7; i++) ws.getColumn(i).width = 10;
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    triggerDownload(blob, `vinayaga-attendance-register-${matrix.month}.xlsx`);
+  },
+
   // Procurements (மட்ட கொழுமுதல் / Husk Purchase)
   getProcurements: async () => {
     if (await isRemoteDbActive()) {
@@ -1768,12 +1911,15 @@ export const api = {
     description: string;
     amount: number;
     paidTo: string;
+    paymentStatus?: 'Paid' | 'Pending';
     notes: string;
   }): Promise<{ expense: DailyExpenseRecord }> => {
+    const paymentStatus: 'Paid' | 'Pending' =
+      payload.paymentStatus === 'Pending' ? 'Pending' : 'Paid';
     if (await isRemoteDbActive()) {
       return apiFetch<{ expense: DailyExpenseRecord }>('/api/expenses', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, paymentStatus }),
       });
     }
     const amount = Number(payload.amount);
@@ -1790,12 +1936,28 @@ export const api = {
       description: String(payload.description || '').trim(),
       amount,
       paidTo: String(payload.paidTo || '').trim(),
+      paymentStatus,
       notes: String(payload.notes || '').trim(),
       createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
     };
     list.push(rec);
     writeJSON(KEYS.expenses, list);
     return { expense: rec };
+  },
+
+  updateExpenseStatus: async (id: string, paymentStatus: 'Paid' | 'Pending') => {
+    if (await isRemoteDbActive()) {
+      await apiFetch('/api/expenses', {
+        method: 'PATCH',
+        body: JSON.stringify({ id, paymentStatus }),
+      });
+      return { ok: true };
+    }
+    const list = readJSON<DailyExpenseRecord[]>(KEYS.expenses, []).map((r) =>
+      r.id === id ? { ...r, paymentStatus } : r
+    );
+    writeJSON(KEYS.expenses, list);
+    return { ok: true };
   },
 
   deleteExpense: async (id: string) => {
