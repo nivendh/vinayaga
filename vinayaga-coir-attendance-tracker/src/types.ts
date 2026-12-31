@@ -85,6 +85,7 @@ export interface DailyExpenseRecord {
   description: string;
   amount: number;
   paidTo: string;
+  paymentStatus?: 'Paid' | 'Pending';
   notes: string;
   createdAt: string;
 }
@@ -268,6 +269,33 @@ export interface MonthlySummaryResponse {
   };
   workers: WorkerSummary[];
   daily: DailySummary[];
+}
+
+export interface MonthlyMatrixDay {
+  day: number;
+  date: string;
+  weekday: string;
+  isSunday: boolean;
+}
+
+export interface MonthlyMatrixRow {
+  workerId: string;
+  name: string;
+  role: string;
+  status: 'Active' | 'Inactive';
+  byDate: Record<string, AttendanceStatus>;
+  present: number;
+  late: number;
+  halfDay: number;
+  leave: number;
+  absent: number;
+  totalDays: number;
+}
+
+export interface MonthlyMatrixResponse {
+  month: string;
+  days: MonthlyMatrixDay[];
+  rows: MonthlyMatrixRow[];
 }
 
 export interface HealthInfo {

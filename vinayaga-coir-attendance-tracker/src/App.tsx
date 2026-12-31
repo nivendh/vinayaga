@@ -992,7 +992,17 @@ export default function App() {
               expenses={expenses}
               onAdd={async (payload) => {
                 await api.addExpense(payload);
-                showToast('success', 'Daily expense saved');
+                showToast(
+                  'success',
+                  payload.paymentStatus === 'Pending'
+                    ? 'Pending bill saved (Unpaid / கடன்)'
+                    : 'Daily expense saved'
+                );
+                await refreshExpenses();
+              }}
+              onUpdateStatus={async (id, paymentStatus) => {
+                await api.updateExpenseStatus(id, paymentStatus);
+                showToast('success', 'Marked as Paid');
                 await refreshExpenses();
               }}
               onDelete={async (id) => {
