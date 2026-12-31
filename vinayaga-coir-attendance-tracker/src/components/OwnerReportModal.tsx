@@ -83,10 +83,6 @@ export function OwnerReportModal({
 
     const todayExpenses = expenses.filter((e) => e.date === today);
     const expenseTotal = todayExpenses.reduce((s, e) => s + e.amount, 0);
-    const expByCat = new Map<string, number>();
-    for (const e of todayExpenses) {
-      expByCat.set(e.category, (expByCat.get(e.category) || 0) + e.amount);
-    }
 
     const todayVehicle = vehicleLogs.filter((v) => v.date === today);
     const vehicleTotal = todayVehicle.reduce((s, v) => s + v.totalAmount, 0);
@@ -134,22 +130,49 @@ export function OwnerReportModal({
         : []),
       ``,
       `*2. TODAY'S EXPENSES (செலவுகள்)*`,
-      `• Daily Expenses: ₹${expenseTotal.toLocaleString('en-IN')}`,
     ];
 
-    if (expByCat.size > 0) {
-      expByCat.forEach((amt, cat) => {
-        lines.push(`  - ${cat}: ₹${amt.toLocaleString('en-IN')}`);
+    if (todayExpenses.length === 0) {
+      lines.push(`• None recorded today (₹0)`);
+    } else {
+      todayExpenses.forEach((e) => {
+        const statusTag = e.paymentStatus === 'Pending' ? 'NOT PAID' : 'PAID';
+        const detail = [e.description, e.paidTo].filter(Boolean).join(' · ');
+        lines.push(
+          `• ${e.category}${detail ? ` (${detail})` : ''}: ₹${e.amount.toLocaleString('en-IN')} [${statusTag}]`
+        );
       });
+      lines.push(`• *Subtotal: ₹${expenseTotal.toLocaleString('en-IN')}*`);
     }
-    if (vehicleTotal > 0) {
-      lines.push(`• Vehicle Diesel/Service: ₹${vehicleTotal.toLocaleString('en-IN')}`);
+
+    lines.push(``, `*3. DIESEL & VEHICLE (வண்டி செலவு)*`);
+    if (todayVehicle.length === 0) {
+      lines.push(`• None recorded today (₹0)`);
+    } else {
+      todayVehicle.forEach((v) => {
+        const typeLabel = v.category === 'diesel' ? 'Diesel' : `Service${v.serviceType ? ` - ${v.serviceType}` : ''}`;
+        const extra = [
+          v.category === 'diesel' && v.liters > 0 ? `${v.liters}L` : '',
+          v.workshopOrBunk,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const statusTag =
+          v.balanceAmount > 0
+            ? `NOT PAID (Bal ₹${v.balanceAmount.toLocaleString('en-IN')})`
+            : 'PAID';
+        lines.push(
+          `• ${v.vehicleNo} — ${typeLabel}${extra ? ` (${extra})` : ''}: ₹${v.totalAmount.toLocaleString('en-IN')} [${statusTag}]`
+        );
+      });
+      lines.push(`• *Subtotal: ₹${vehicleTotal.toLocaleString('en-IN')}*`);
     }
+
     lines.push(
-      `• Total Outflow Today: ₹${(expenseTotal + vehicleTotal).toLocaleString('en-IN')}`
+      `• *Total Outflow Today: ₹${(expenseTotal + vehicleTotal).toLocaleString('en-IN')}*`
     );
 
-    lines.push(``, `*3. SALARY & ADVANCES (சம்பளம்)*`);
+    lines.push(``, `*4. SALARY & ADVANCES (சம்பளம்)*`);
     lines.push(
       `• Advances Given Today: ₹${advanceTotal.toLocaleString('en-IN')}${
         todayAdvances.length > 0
@@ -172,7 +195,30 @@ export function OwnerReportModal({
       );
     }
 
-    lines.push(``, `*4. AVAILABLE STOCKS (இருப்பு ஸ்டாக்)*`, ...stockLines);
+    const pendingExpenses = expenses.filter((e) => e.paymentStatus === 'Pending');
+    const pendingVehicle = vehicleLogs.filter((v) => v.balanceAmount > 0);
+    const pendingExpTotal = pendingExpenses.reduce((s, e) => s + e.amount, 0);
+    const pendingVehTotal = pendingVehicle.reduce((s, v) => s + v.balanceAmount, 0);
+    const grandPending = pendingExpTotal + pendingVehTotal;
+
+    lines.push(``, `*5. AVAILABLE STOCKS (இருப்பு ஸ்டாக்)*`, ...stockLines);
+
+    lines.push(``, `*6. NOT PAID LIST (கொடுக்க வேண்டியது)*`);
+    if (grandPending === 0) {
+      lines.push(`• All bills paid (₹0 pending)`);
+    } else {
+      pendingExpenses.forEach((p) => {
+        lines.push(
+          `• ${p.category}${p.description ? ` (${p.description})` : ''}: ₹${p.amount.toLocaleString('en-IN')}${p.paidTo ? ` — ${p.paidTo}` : ''} [${p.date}] [NOT PAID]`
+        );
+      });
+      pendingVehicle.forEach((v) => {
+        lines.push(
+          `• Vehicle ${v.vehicleNo} (${v.category === 'diesel' ? 'Diesel' : 'Service'}): ₹${v.balanceAmount.toLocaleString('en-IN')} balance [${v.date}] [NOT PAID]`
+        );
+      });
+      lines.push(`• *Total Not Paid: ₹${grandPending.toLocaleString('en-IN')}*`);
+    }
 
     if (managerNote.trim()) {
       lines.push(``, `*NOTE:* ${managerNote.trim()}`);

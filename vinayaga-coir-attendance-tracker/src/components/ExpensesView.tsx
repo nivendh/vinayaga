@@ -1,7 +1,10 @@
 import { FormEvent, useMemo, useState } from 'react';
 import {
+  CheckCircle2,
+  Clock,
   Coffee,
   IndianRupee,
+  MessageCircle,
   MoreHorizontal,
   Plus,
   Receipt,
@@ -14,6 +17,9 @@ import {
 } from 'lucide-react';
 import { DailyExpenseRecord, ExpenseCategory } from '../types';
 
+const DEFAULT_OWNER_PHONE = '9443408684';
+const OWNER_PHONE_KEY = 'vcp_owner_whatsapp_v1';
+
 interface ExpensesViewProps {
   today: string;
   expenses: DailyExpenseRecord[];
@@ -23,8 +29,10 @@ interface ExpensesViewProps {
     description: string;
     amount: number;
     paidTo: string;
+    paymentStatus: 'Paid' | 'Pending';
     notes: string;
   }) => Promise<void>;
+  onUpdateStatus: (id: string, paymentStatus: 'Paid' | 'Pending') => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }
 
@@ -90,6 +98,7 @@ export function ExpensesView({
   today,
   expenses,
   onAdd,
+  onUpdateStatus,
   onDelete,
 }: ExpensesViewProps) {
   const [date, setDate] = useState(today);
@@ -97,11 +106,13 @@ export function ExpensesView({
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [paidTo, setPaidTo] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState<'Paid' | 'Pending'>('Paid');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const [filterCat, setFilterCat] = useState('All');
+  const [filterStatus, setFilterStatus] = useState<'All' | 'Pending' | 'Paid'>('All');
   const [filterMonth, setFilterMonth] = useState(today.slice(0, 7));
   const [search, setSearch] = useState('');
 
@@ -109,6 +120,8 @@ export function ExpensesView({
     const todayTotal = expenses
       .filter((e) => e.date === today)
       .reduce((acc, e) => acc + e.amount, 0);
+    const pendingList = expenses.filter((e) => e.paymentStatus === 'Pending');
+    const pendingTotal = pendingList.reduce((acc, e) => acc + e.amount, 0);
     const monthList = expenses.filter((e) =>
       filterMonth ? e.date.startsWith(filterMonth) : true
     );
@@ -128,7 +141,17 @@ export function ExpensesView({
       }
     });
 
-    return { todayTotal, monthTotal, allTotal, monthCount: monthList.length, topCat, topAmt };
+    return {
+      todayTotal,
+      pendingTotal,
+      pendingCount: pendingList.length,
+      pendingList,
+      monthTotal,
+      allTotal,
+      monthCount: monthList.length,
+      topCat,
+      topAmt,
+    };
   }, [expenses, today, filterMonth]);
 
   const filtered = useMemo(() => {
@@ -136,15 +159,45 @@ export function ExpensesView({
     return expenses.filter((e) => {
       const okMonth = !filterMonth || e.date.startsWith(filterMonth);
       const okCat = filterCat === 'All' || e.category === filterCat;
+      const st = e.paymentStatus === 'Pending' ? 'Pending' : 'Paid';
+      const okStatus = filterStatus === 'All' || st === filterStatus;
       const okQuery =
         !q ||
         e.description.toLowerCase().includes(q) ||
         e.paidTo.toLowerCase().includes(q) ||
         e.category.toLowerCase().includes(q) ||
         e.notes.toLowerCase().includes(q);
-      return okMonth && okCat && okQuery;
+      return okMonth && okCat && okStatus && okQuery;
     });
-  }, [expenses, filterMonth, filterCat, search]);
+  }, [expenses, filterMonth, filterCat, filterStatus, search]);
+
+  const sendPendingWhatsApp = () => {
+    let rawPhone = DEFAULT_OWNER_PHONE;
+    try {
+      rawPhone = localStorage.getItem(OWNER_PHONE_KEY) || DEFAULT_OWNER_PHONE;
+    } catch {
+      // ignore
+    }
+    const digits = rawPhone.replace(/\D/g, '');
+    const phone = digits.length === 10 ? `91${digits}` : digits || `91${DEFAULT_OWNER_PHONE}`;
+    const lines = [
+      `*VINAYAGA COIR PRODUCTS*`,
+      `Pending / Unpaid Bills (கொடுக்க வேண்டியது)`,
+      `To: G Senthilkumar (Owner)`,
+      ``,
+      ...stats.pendingList.map(
+        (p, i) =>
+          `${i + 1}. ${p.category}${p.description ? ` (${p.description})` : ''} — ₹${p.amount.toLocaleString('en-IN')}${p.paidTo ? ` | ${p.paidTo}` : ''} [${p.date}]`
+      ),
+      ``,
+      `*Total Pending: ₹${stats.pendingTotal.toLocaleString('en-IN')}*`,
+    ];
+    window.open(
+      `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -162,11 +215,13 @@ export function ExpensesView({
         description: description.trim(),
         amount: amt,
         paidTo: paidTo.trim(),
+        paymentStatus,
         notes: notes.trim(),
       });
       setDescription('');
       setAmount('');
       setPaidTo('');
+      setPaymentStatus('Paid');
       setNotes('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save expense');
@@ -213,6 +268,32 @@ export function ExpensesView({
 
         <div className="exec-card relative overflow-hidden p-4">
           <div className="absolute inset-x-0 top-0 h-1 bg-amber-500" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold uppercase tracking-wide text-amber-700">
+              Pending / கடன்
+            </p>
+            {stats.pendingCount > 0 && (
+              <button
+                type="button"
+                onClick={sendPendingWhatsApp}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-emerald-700"
+                title="Send pending bills to Owner on WhatsApp"
+              >
+                <MessageCircle className="h-3 w-3" />
+                Send
+              </button>
+            )}
+          </div>
+          <p className="mt-2 text-2xl font-extrabold tabular-nums text-amber-600">
+            ₹{stats.pendingTotal.toLocaleString('en-IN')}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-slate-500">
+            {stats.pendingCount} unpaid bill{stats.pendingCount === 1 ? '' : 's'}
+          </p>
+        </div>
+
+        <div className="exec-card relative overflow-hidden p-4">
+          <div className="absolute inset-x-0 top-0 h-1 bg-emerald-600" />
           <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
             This Month
           </p>
@@ -221,21 +302,6 @@ export function ExpensesView({
           </p>
           <p className="mt-1 text-[11px] font-medium text-slate-500">
             {stats.monthCount} entries
-          </p>
-        </div>
-
-        <div className="exec-card relative overflow-hidden p-4">
-          <div className="absolute inset-x-0 top-0 h-1 bg-emerald-600" />
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-            Top Category
-          </p>
-          <p className="mt-2 truncate text-base font-extrabold text-slate-900 sm:text-lg">
-            {stats.topCat}
-          </p>
-          <p className="mt-1 text-[11px] font-medium text-emerald-700">
-            {stats.topAmt > 0
-              ? `₹${stats.topAmt.toLocaleString('en-IN')}`
-              : 'No data yet'}
           </p>
         </div>
 
@@ -255,9 +321,37 @@ export function ExpensesView({
 
       {/* Add Expense Form */}
       <form onSubmit={handleSubmit} className="exec-card p-5">
-        <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-          <Receipt className="h-5 w-5 text-emerald-700" />
-          Add Daily Expense · புதிய செலவு
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <Receipt className="h-5 w-5 text-emerald-700" />
+            Add Daily Expense · புதிய செலவு
+          </div>
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setPaymentStatus('Paid')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                paymentStatus === 'Paid'
+                  ? 'bg-emerald-700 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Paid (கொடுத்தது)
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentStatus('Pending')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                paymentStatus === 'Pending'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              Unpaid / கடன்
+            </button>
+          </div>
         </div>
 
         {error && (
@@ -405,6 +499,17 @@ export function ExpensesView({
               />
             </div>
             <select
+              value={filterStatus}
+              onChange={(e) =>
+                setFilterStatus(e.target.value as 'All' | 'Pending' | 'Paid')
+              }
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-emerald-600 focus:outline-none"
+            >
+              <option value="All">All Status</option>
+              <option value="Pending">Pending / Unpaid</option>
+              <option value="Paid">Paid</option>
+            </select>
+            <select
               value={filterCat}
               onChange={(e) => setFilterCat(e.target.value)}
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-emerald-600 focus:outline-none"
@@ -428,6 +533,7 @@ export function ExpensesView({
           ) : (
             filtered.map((exp) => {
               const meta = getCatMeta(exp.category);
+              const isPending = exp.paymentStatus === 'Pending';
               return (
                 <div key={exp.id} className="flex items-start justify-between gap-3 px-4 py-3.5">
                   <div className="min-w-0">
@@ -436,6 +542,15 @@ export function ExpensesView({
                         className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${meta.badge}`}
                       >
                         {exp.category}
+                      </span>
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isPending
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {isPending ? 'Pending / கடன்' : 'Paid'}
                       </span>
                       <span className="text-[11px] font-medium text-slate-400">
                         {exp.date}
@@ -451,20 +566,34 @@ export function ExpensesView({
                     )}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <span className="text-sm font-extrabold tabular-nums text-rose-600">
+                    <span
+                      className={`text-sm font-extrabold tabular-nums ${
+                        isPending ? 'text-amber-600' : 'text-rose-600'
+                      }`}
+                    >
                       ₹{exp.amount.toLocaleString('en-IN')}
                     </span>
-                    <button
-                      onClick={() => {
-                        if (confirm(`Delete expense ${exp.id} (₹${exp.amount})?`)) {
-                          onDelete(exp.id);
-                        }
-                      }}
-                      className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      aria-label="Delete expense"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      {isPending && (
+                        <button
+                          onClick={() => onUpdateStatus(exp.id, 'Paid')}
+                          className="rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100"
+                        >
+                          Mark Paid
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          if (confirm(`Delete expense ${exp.id} (₹${exp.amount})?`)) {
+                            onDelete(exp.id);
+                          }
+                        }}
+                        className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        aria-label="Delete expense"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -481,6 +610,7 @@ export function ExpensesView({
                 <th className="px-5 py-3">Category</th>
                 <th className="px-5 py-3">Description</th>
                 <th className="px-5 py-3">Paid To</th>
+                <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3 text-right">Amount</th>
                 <th className="px-5 py-3 text-right">Action</th>
               </tr>
@@ -488,13 +618,14 @@ export function ExpensesView({
             <tbody className="divide-y divide-slate-100 bg-white">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                  <td colSpan={7} className="px-5 py-10 text-center text-slate-500">
                     No expense entries found for this filter.
                   </td>
                 </tr>
               ) : (
                 filtered.map((exp) => {
                   const meta = getCatMeta(exp.category);
+                  const isPending = exp.paymentStatus === 'Pending';
                   return (
                     <tr key={exp.id} className="hover:bg-slate-50/70">
                       <td className="px-5 py-3.5 tabular-nums text-slate-600">
@@ -521,21 +652,46 @@ export function ExpensesView({
                       <td className="px-5 py-3.5 text-slate-600">
                         {exp.paidTo || '—'}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-extrabold tabular-nums text-rose-600">
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            isPending
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-emerald-50 text-emerald-700'
+                          }`}
+                        >
+                          {isPending ? 'Pending / கடன்' : 'Paid'}
+                        </span>
+                      </td>
+                      <td
+                        className={`px-5 py-3.5 text-right font-extrabold tabular-nums ${
+                          isPending ? 'text-amber-600' : 'text-rose-600'
+                        }`}
+                      >
                         ₹{exp.amount.toLocaleString('en-IN')}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          onClick={() => {
-                            if (confirm(`Delete expense ${exp.id} (₹${exp.amount})?`)) {
-                              onDelete(exp.id);
-                            }
-                          }}
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                          title="Delete expense"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {isPending && (
+                            <button
+                              onClick={() => onUpdateStatus(exp.id, 'Paid')}
+                              className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100"
+                            >
+                              Mark Paid
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              if (confirm(`Delete expense ${exp.id} (₹${exp.amount})?`)) {
+                                onDelete(exp.id);
+                              }
+                            }}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                            title="Delete expense"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

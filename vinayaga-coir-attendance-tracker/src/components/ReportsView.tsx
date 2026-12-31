@@ -18,6 +18,7 @@ import {
   WeeklyWorkerSummary,
 } from '../types';
 import { SalarySlipModal } from './SalarySlipModal';
+import { MonthlyMatrixView } from './MonthlyMatrixView';
 
 interface ReportsViewProps {
   today: string;
@@ -68,7 +69,7 @@ export function ReportsView({
   onMonthChange,
   onDownloadExcel,
 }: ReportsViewProps) {
-  const [mode, setMode] = useState<'weekly' | 'monthly' | 'pnl'>('weekly');
+  const [mode, setMode] = useState<'weekly' | 'monthly' | 'matrix' | 'pnl'>('weekly');
   const [slipWorkers, setSlipWorkers] = useState<WeeklyWorkerSummary[] | null>(null);
   const [pnlScope, setPnlScope] = useState<'month' | 'all'>('month');
 
@@ -114,6 +115,8 @@ export function ReportsView({
               ? 'Weekly Salary Record'
               : mode === 'monthly'
               ? 'Monthly Record'
+              : mode === 'matrix'
+              ? 'Monthly Attendance Sheet'
               : 'Profit & Loss Summary'}
           </h1>
           <p className="mt-1 text-sm text-coir-600">
@@ -144,6 +147,17 @@ export function ReportsView({
               }`}
             >
               Monthly
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('matrix')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-sm ${
+                mode === 'matrix'
+                  ? 'bg-palm-700 text-white shadow-sm'
+                  : 'text-coir-700 hover:text-coir-950'
+              }`}
+            >
+              Sheet
             </button>
             <button
               type="button"
@@ -813,6 +827,11 @@ export function ReportsView({
             </div>
           </div>
         </>
+      )}
+
+      {/* MONTHLY ATTENDANCE SHEET (NAMES IN COLUMN, DATES IN ROW) */}
+      {mode === 'matrix' && (
+        <MonthlyMatrixView month={month} onMonthChange={onMonthChange} />
       )}
 
       {/* Printable Salary Slip Modal */}
