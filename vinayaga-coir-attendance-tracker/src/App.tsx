@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
+  Boxes,
   CalendarCheck,
   CheckCircle2,
   Download,
@@ -10,6 +11,7 @@ import {
   LayoutGrid,
   LogOut,
   Package,
+  Receipt,
   Settings,
   Truck,
   Users,
@@ -23,11 +25,13 @@ import {
   AdvanceRecord,
   AppSettings,
   AttendanceEntry,
+  DailyExpenseRecord,
   ExportRecord,
   GstInvoice,
   HealthInfo,
   MonthlySummaryResponse,
   ProcurementRecord,
+  StockLogRecord,
   VehicleLogRecord,
   WeeklySummaryResponse,
   Worker,
@@ -39,6 +43,8 @@ import { AdvancesView } from './components/AdvancesView';
 import { ProcurementView } from './components/ProcurementView';
 import { VehicleView } from './components/VehicleView';
 import { ExportsView } from './components/ExportsView';
+import { ExpensesView } from './components/ExpensesView';
+import { StockView } from './components/StockView';
 import { GstBillingView } from './components/GstBillingView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
@@ -52,6 +58,8 @@ type Tab =
   | 'procurements'
   | 'vehicles'
   | 'exports'
+  | 'expenses'
+  | 'stocks'
   | 'billing'
   | 'reports'
   | 'settings';
@@ -86,6 +94,8 @@ export default function App() {
   const [procurements, setProcurements] = useState<ProcurementRecord[]>([]);
   const [vehicleLogs, setVehicleLogs] = useState<VehicleLogRecord[]>([]);
   const [exportsList, setExportsList] = useState<ExportRecord[]>([]);
+  const [expenses, setExpenses] = useState<DailyExpenseRecord[]>([]);
+  const [stocks, setStocks] = useState<StockLogRecord[]>([]);
   const [invoices, setInvoices] = useState<GstInvoice[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 
@@ -168,6 +178,24 @@ export default function App() {
       setExportsList(res.exports);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Failed to load exports');
+    }
+  }, [showToast]);
+
+  const refreshExpenses = useCallback(async () => {
+    try {
+      const res = await api.getExpenses();
+      setExpenses(res.expenses);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Failed to load expenses');
+    }
+  }, [showToast]);
+
+  const refreshStocks = useCallback(async () => {
+    try {
+      const res = await api.getStocks();
+      setStocks(res.stocks);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Failed to load stocks');
     }
   }, [showToast]);
 
@@ -271,6 +299,8 @@ export default function App() {
     refreshProcurements();
     refreshVehicleLogs();
     refreshExports();
+    refreshExpenses();
+    refreshStocks();
     refreshInvoices();
     refreshSettings();
     loadAttendance(today);
@@ -284,6 +314,8 @@ export default function App() {
     refreshProcurements,
     refreshVehicleLogs,
     refreshExports,
+    refreshExpenses,
+    refreshStocks,
     refreshInvoices,
     refreshSettings,
     loadAttendance,
@@ -650,6 +682,8 @@ export default function App() {
         { id: 'procurements', label: 'Husk Purchase', sub: 'மட்ட கொழுமுதல்', icon: Package },
         { id: 'vehicles', label: 'Vehicle Expenses', sub: 'வண்டி டீசல்/சர்வீஸ்', icon: Fuel },
         { id: 'exports', label: 'Exports', sub: 'Peat / Panji / Coir', icon: Truck },
+        { id: 'expenses', label: 'Daily Expenses', sub: 'தினசரி செலவுகள்', icon: Receipt },
+        { id: 'stocks', label: 'Daily Stock', sub: 'Peat Cake / Coir', icon: Boxes },
         { id: 'billing', label: 'GST Billing', sub: 'Tax Invoices', icon: FileText },
       ],
     },
@@ -683,6 +717,8 @@ export default function App() {
     { id: 'procurements', label: 'Husk Purchase', ta: 'மட்ட கொழுமுதல்', icon: Package, tone: 'bg-emerald-50 text-emerald-700' },
     { id: 'vehicles', label: 'Vehicle Logs', ta: 'வண்டி டீசல்/சர்வீஸ்', icon: Fuel, tone: 'bg-sky-50 text-sky-700' },
     { id: 'exports', label: 'Exports', ta: 'Peat · Panji · Coir', icon: Truck, tone: 'bg-teal-50 text-teal-700' },
+    { id: 'expenses', label: 'Daily Expenses', ta: 'தினசரி செலவுகள்', icon: Receipt, tone: 'bg-rose-50 text-rose-700' },
+    { id: 'stocks', label: 'Daily Stock', ta: 'Peat Cake · Coir', icon: Boxes, tone: 'bg-emerald-50 text-emerald-700' },
     { id: 'billing', label: 'GST Billing', ta: 'வரி பில் / PDF', icon: FileText, tone: 'bg-indigo-50 text-indigo-700' },
     { id: 'settings', label: 'Settings', ta: 'Sync & Backup', icon: Settings, tone: 'bg-slate-100 text-slate-700' },
   ];
@@ -846,6 +882,8 @@ export default function App() {
               onGoToProcurements={() => navigate('procurements')}
               onGoToVehicles={() => navigate('vehicles')}
               onGoToExports={() => navigate('exports')}
+              onGoToExpenses={() => navigate('expenses')}
+              onGoToStocks={() => navigate('stocks')}
               onGoToBilling={() => navigate('billing')}
               onGoToReports={() => navigate('reports')}
               onDownloadExcel={handleDownloadExcel}
@@ -943,6 +981,38 @@ export default function App() {
                 await api.deleteExport(id);
                 showToast('success', 'Export record deleted');
                 await refreshExports();
+              }}
+            />
+          )}
+          {tab === 'expenses' && (
+            <ExpensesView
+              today={today}
+              expenses={expenses}
+              onAdd={async (payload) => {
+                await api.addExpense(payload);
+                showToast('success', 'Daily expense saved');
+                await refreshExpenses();
+              }}
+              onDelete={async (id) => {
+                await api.deleteExpense(id);
+                showToast('success', 'Expense deleted');
+                await refreshExpenses();
+              }}
+            />
+          )}
+          {tab === 'stocks' && (
+            <StockView
+              today={today}
+              stocks={stocks}
+              onAdd={async (payload) => {
+                await api.addStockLog(payload);
+                showToast('success', 'Stock entry saved');
+                await refreshStocks();
+              }}
+              onDelete={async (id) => {
+                await api.deleteStockLog(id);
+                showToast('success', 'Stock entry deleted');
+                await refreshStocks();
               }}
             />
           )}

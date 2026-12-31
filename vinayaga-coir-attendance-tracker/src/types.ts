@@ -70,6 +70,40 @@ export interface VehicleLogRecord {
 
 export type ExportType = 'peat_cake' | 'panji_kattu' | 'coir';
 
+export type ExpenseCategory =
+  | 'EB / Electricity'
+  | 'Tea & Snacks'
+  | 'Wages / Coolie'
+  | 'Transport'
+  | 'Machine Repair'
+  | 'Other';
+
+export interface DailyExpenseRecord {
+  id: string;
+  date: string;
+  category: ExpenseCategory | string;
+  description: string;
+  amount: number;
+  paidTo: string;
+  notes: string;
+  createdAt: string;
+}
+
+export type StockItem = 'peat_cake' | 'coir' | 'coir_bundle';
+export type StockMovement = 'in' | 'out';
+
+export interface StockLogRecord {
+  id: string;
+  date: string;
+  item: StockItem;
+  movement: StockMovement;
+  quantity: number;
+  unit: string;
+  partyOrSource: string;
+  notes: string;
+  createdAt: string;
+}
+
 export interface ExportRecord {
   id: string;
   date: string;
