@@ -5,12 +5,16 @@ import {
   AppSettings,
   AttendanceEntry,
   AttendanceStatus,
+  DailyExpenseRecord,
   ExportRecord,
   ExportType,
   GstInvoice,
   HealthInfo,
   MonthlySummaryResponse,
   ProcurementRecord,
+  StockItem,
+  StockLogRecord,
+  StockMovement,
   VehicleCategory,
   VehicleLogRecord,
   WeeklySummaryResponse,
@@ -29,6 +33,8 @@ const KEYS = {
   vehicles: 'vcp_vehicles_v1',
   exports: 'vcp_exports_v1',
   invoices: 'vcp_invoices_v1',
+  expenses: 'vcp_expenses_v1',
+  stocks: 'vcp_stocks_v1',
   settings: 'vcp_settings_v1',
   auth: 'vcp_auth_v1',
   session: 'vcp_session_v1',
@@ -1746,6 +1752,132 @@ export const api = {
     return { ok: true };
   },
 
+  // Daily Expenses
+  getExpenses: async (): Promise<{ expenses: DailyExpenseRecord[] }> => {
+    if (await isRemoteDbActive()) {
+      return apiFetch<{ expenses: DailyExpenseRecord[] }>('/api/expenses');
+    }
+    const list = readJSON<DailyExpenseRecord[]>(KEYS.expenses, []);
+    list.sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)));
+    return { expenses: list };
+  },
+
+  addExpense: async (payload: {
+    date: string;
+    category: string;
+    description: string;
+    amount: number;
+    paidTo: string;
+    notes: string;
+  }): Promise<{ expense: DailyExpenseRecord }> => {
+    if (await isRemoteDbActive()) {
+      return apiFetch<{ expense: DailyExpenseRecord }>('/api/expenses', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    }
+    const amount = Number(payload.amount);
+    if (!amount || amount <= 0) throw new Error('Amount must be greater than 0.');
+    const list = readJSON<DailyExpenseRecord[]>(KEYS.expenses, []);
+    const maxNum = list.reduce((acc, a) => {
+      const m = String(a.id).match(/^EXP(\d+)$/i);
+      return m ? Math.max(acc, Number(m[1])) : acc;
+    }, 0);
+    const rec: DailyExpenseRecord = {
+      id: `EXP${String(maxNum + 1).padStart(4, '0')}`,
+      date: payload.date || getTodayISO(),
+      category: String(payload.category || 'Other').trim() || 'Other',
+      description: String(payload.description || '').trim(),
+      amount,
+      paidTo: String(payload.paidTo || '').trim(),
+      notes: String(payload.notes || '').trim(),
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    };
+    list.push(rec);
+    writeJSON(KEYS.expenses, list);
+    return { expense: rec };
+  },
+
+  deleteExpense: async (id: string) => {
+    if (await isRemoteDbActive()) {
+      await apiFetch(`/api/expenses?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      return { ok: true };
+    }
+    const list = readJSON<DailyExpenseRecord[]>(KEYS.expenses, []).filter((r) => r.id !== id);
+    writeJSON(KEYS.expenses, list);
+    return { ok: true };
+  },
+
+  // Daily Stock Logs (Coco Peat Cake & Coir)
+  getStocks: async (): Promise<{ stocks: StockLogRecord[] }> => {
+    if (await isRemoteDbActive()) {
+      return apiFetch<{ stocks: StockLogRecord[] }>('/api/stocks');
+    }
+    const list = readJSON<StockLogRecord[]>(KEYS.stocks, []);
+    list.sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)));
+    return { stocks: list };
+  },
+
+  addStockLog: async (payload: {
+    date: string;
+    item: StockItem;
+    movement: StockMovement;
+    quantity: number;
+    unit: string;
+    partyOrSource: string;
+    notes: string;
+  }): Promise<{ stock: StockLogRecord }> => {
+    if (await isRemoteDbActive()) {
+      return apiFetch<{ stock: StockLogRecord }>('/api/stocks', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    }
+    const qty = Number(payload.quantity);
+    if (!qty || qty <= 0) throw new Error('Quantity must be greater than 0.');
+    const list = readJSON<StockLogRecord[]>(KEYS.stocks, []);
+    const maxNum = list.reduce((acc, a) => {
+      const m = String(a.id).match(/^STK(\d+)$/i);
+      return m ? Math.max(acc, Number(m[1])) : acc;
+    }, 0);
+    const validItem: StockItem =
+      payload.item === 'coir_bundle'
+        ? 'coir_bundle'
+        : payload.item === 'coir'
+        ? 'coir'
+        : 'peat_cake';
+    const defaultUnit =
+      validItem === 'peat_cake'
+        ? 'Blocks'
+        : validItem === 'coir_bundle'
+        ? 'Bundles'
+        : 'Kg';
+    const rec: StockLogRecord = {
+      id: `STK${String(maxNum + 1).padStart(4, '0')}`,
+      date: payload.date || getTodayISO(),
+      item: validItem,
+      movement: payload.movement === 'out' ? 'out' : 'in',
+      quantity: qty,
+      unit: String(payload.unit || defaultUnit).trim() || defaultUnit,
+      partyOrSource: String(payload.partyOrSource || '').trim(),
+      notes: String(payload.notes || '').trim(),
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    };
+    list.push(rec);
+    writeJSON(KEYS.stocks, list);
+    return { stock: rec };
+  },
+
+  deleteStockLog: async (id: string) => {
+    if (await isRemoteDbActive()) {
+      await apiFetch(`/api/stocks?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      return { ok: true };
+    }
+    const list = readJSON<StockLogRecord[]>(KEYS.stocks, []).filter((r) => r.id !== id);
+    writeJSON(KEYS.stocks, list);
+    return { ok: true };
+  },
+
   // Settings & Google Sheets Sync
   getSettings: async () => ({ settings: getStoredSettings() }),
 
@@ -1882,6 +2014,8 @@ export const api = {
       vehicles: getAllVehiclesLocal(),
       exports: getAllExportsLocal(),
       invoices: getAllInvoicesLocal(),
+      expenses: readJSON<DailyExpenseRecord[]>(KEYS.expenses, []),
+      stocks: readJSON<StockLogRecord[]>(KEYS.stocks, []),
       settings: getStoredSettings(),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -1903,6 +2037,8 @@ export const api = {
     writeJSON(KEYS.vehicles, Array.isArray(data.vehicles) ? data.vehicles : []);
     writeJSON(KEYS.exports, Array.isArray(data.exports) ? data.exports : []);
     writeJSON(KEYS.invoices, Array.isArray(data.invoices) ? data.invoices : []);
+    writeJSON(KEYS.expenses, Array.isArray(data.expenses) ? data.expenses : []);
+    writeJSON(KEYS.stocks, Array.isArray(data.stocks) ? data.stocks : []);
     if (data.settings && typeof data.settings === 'object') {
       writeJSON(KEYS.settings, { ...DEFAULT_SETTINGS, ...data.settings });
     }
