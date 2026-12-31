@@ -160,6 +160,33 @@ export async function ensureSchema() {
     )
   `);
 
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS daily_expenses (
+      id VARCHAR(32) PRIMARY KEY,
+      date VARCHAR(20) NOT NULL,
+      category VARCHAR(60) NOT NULL,
+      description VARCHAR(200) DEFAULT '',
+      amount DECIMAL(12,2) NOT NULL,
+      paid_to VARCHAR(120) DEFAULT '',
+      notes TEXT,
+      created_at VARCHAR(40) DEFAULT ''
+    )
+  `);
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS stock_logs (
+      id VARCHAR(32) PRIMARY KEY,
+      date VARCHAR(20) NOT NULL,
+      item VARCHAR(30) NOT NULL,
+      movement VARCHAR(10) NOT NULL,
+      quantity DECIMAL(12,2) NOT NULL,
+      unit VARCHAR(30) NOT NULL,
+      party_or_source VARCHAR(150) DEFAULT '',
+      notes TEXT,
+      created_at VARCHAR(40) DEFAULT ''
+    )
+  `);
+
   // Seed default workers only if table is completely empty
   const [rows] = await db.query('SELECT COUNT(*) AS cnt FROM workers');
   if (Number(rows[0]?.cnt || 0) === 0) {
