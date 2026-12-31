@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LogOut,
+  MessageCircle,
   Package,
   Receipt,
   Settings,
@@ -49,6 +50,7 @@ import { GstBillingView } from './components/GstBillingView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { LoginView } from './components/LoginView';
+import { OwnerReportModal } from './components/OwnerReportModal';
 
 type Tab =
   | 'dashboard'
@@ -88,6 +90,7 @@ export default function App() {
 
   const [tab, setTab] = useState<Tab>('dashboard');
   const [moreOpen, setMoreOpen] = useState(false);
+  const [ownerReportOpen, setOwnerReportOpen] = useState(false);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [advances, setAdvances] = useState<AdvanceRecord[]>([]);
@@ -399,8 +402,6 @@ export default function App() {
       prev.map((e) => ({
         ...e,
         status: 'Present',
-        checkIn: e.checkIn || '09:00',
-        checkOut: e.checkOut || '17:00',
       }))
     );
     setDirty(true);
@@ -887,6 +888,7 @@ export default function App() {
               onGoToBilling={() => navigate('billing')}
               onGoToReports={() => navigate('reports')}
               onDownloadExcel={handleDownloadExcel}
+              onOpenOwnerReport={() => setOwnerReportOpen(true)}
             />
           )}
           {tab === 'attendance' && (
@@ -1170,6 +1172,16 @@ export default function App() {
               <button
                 onClick={() => {
                   setMoreOpen(false);
+                  setOwnerReportOpen(true);
+                }}
+                className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Send Daily Report to Owner
+              </button>
+              <button
+                onClick={() => {
+                  setMoreOpen(false);
                   handleDownloadExcel();
                 }}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-3 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
@@ -1191,6 +1203,21 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Owner Daily WhatsApp Report Modal */}
+      <OwnerReportModal
+        open={ownerReportOpen}
+        today={today}
+        entries={todayEntries}
+        expenses={expenses}
+        advances={advances}
+        vehicleLogs={vehicleLogs}
+        stocks={stocks}
+        weeklySummary={weeklySummary}
+        onClose={() => setOwnerReportOpen(false)}
+        onDownloadExcel={handleDownloadExcel}
+        onNotify={showToast}
+      />
 
       {/* Toast Notification */}
       {toast && (
