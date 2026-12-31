@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   BarChart3,
+  Boxes,
   CalendarCheck,
   ChevronRight,
   Clock,
@@ -8,6 +9,7 @@ import {
   FileText,
   Fuel,
   Package,
+  Receipt,
   Truck,
   UserCheck,
   UserX,
@@ -28,6 +30,8 @@ interface DashboardViewProps {
   onGoToProcurements: () => void;
   onGoToVehicles: () => void;
   onGoToExports: () => void;
+  onGoToExpenses: () => void;
+  onGoToStocks: () => void;
   onGoToBilling: () => void;
   onGoToReports: () => void;
   onDownloadExcel: () => void;
@@ -64,6 +68,8 @@ export function DashboardView({
   onGoToProcurements,
   onGoToVehicles,
   onGoToExports,
+  onGoToExpenses,
+  onGoToStocks,
   onGoToBilling,
   onGoToReports,
   onDownloadExcel,
@@ -120,6 +126,20 @@ export function DashboardView({
       icon: Truck,
       iconBg: 'from-teal-500 to-cyan-700',
       onClick: onGoToExports,
+    },
+    {
+      label: 'Daily Expenses',
+      ta: 'தினசரி செலவுகள்',
+      icon: Receipt,
+      iconBg: 'from-rose-500 to-pink-700',
+      onClick: onGoToExpenses,
+    },
+    {
+      label: 'Daily Stock',
+      ta: 'Peat Cake · Coir',
+      icon: Boxes,
+      iconBg: 'from-emerald-600 to-green-800',
+      onClick: onGoToStocks,
     },
     {
       label: 'GST Billing',
@@ -297,7 +317,7 @@ export function DashboardView({
             One-tap shortcuts
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
