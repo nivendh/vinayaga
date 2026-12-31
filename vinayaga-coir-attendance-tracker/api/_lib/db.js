@@ -168,10 +168,20 @@ export async function ensureSchema() {
       description VARCHAR(200) DEFAULT '',
       amount DECIMAL(12,2) NOT NULL,
       paid_to VARCHAR(120) DEFAULT '',
+      payment_status VARCHAR(20) DEFAULT 'Paid',
       notes TEXT,
       created_at VARCHAR(40) DEFAULT ''
     )
   `);
+
+  // Safe migration for existing daily_expenses tables created before payment_status existed
+  try {
+    await db.query(
+      `ALTER TABLE daily_expenses ADD COLUMN payment_status VARCHAR(20) DEFAULT 'Paid'`
+    );
+  } catch {
+    // Column already exists
+  }
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS stock_logs (
