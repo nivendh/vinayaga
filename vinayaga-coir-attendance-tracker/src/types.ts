@@ -74,6 +74,7 @@ export type ExpenseCategory =
   | 'EB / Electricity'
   | 'Tea & Snacks'
   | 'Wages / Coolie'
+  | 'Daily Salary'
   | 'Transport'
   | 'Machine Repair'
   | 'Other';
