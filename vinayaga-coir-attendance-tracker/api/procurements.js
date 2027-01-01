@@ -33,11 +33,15 @@ export default async function handler(req, res) {
     if (!supplierName) return res.status(400).json({ error: 'Supplier name is required.' });
 
     const quantity = Number(b.quantity) || 0;
-    const rate = Number(b.rate) || 0;
-    const totalAmount =
-      b.totalAmount !== undefined && Number(b.totalAmount) > 0
-        ? Number(b.totalAmount)
-        : Math.round(quantity * rate * 100) / 100;
+    const totalAmount = Math.max(
+      0,
+      Math.round(
+        (b.totalAmount !== undefined && Number(b.totalAmount) > 0
+          ? Number(b.totalAmount)
+          : Number(b.rate) || 0) * 100
+      ) / 100
+    );
+    const rate = 0;
     const paidAmount = Math.max(0, Number(b.paidAmount) || 0);
     const balanceAmount = Math.max(0, Math.round((totalAmount - paidAmount) * 100) / 100);
 
