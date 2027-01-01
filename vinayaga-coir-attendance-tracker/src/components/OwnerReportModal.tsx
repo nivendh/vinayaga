@@ -142,7 +142,7 @@ export function OwnerReportModal({
           `• ${e.category}${detail ? ` (${detail})` : ''}: ₹${e.amount.toLocaleString('en-IN')} [${statusTag}]`
         );
       });
-      lines.push(`• *Subtotal: ₹${expenseTotal.toLocaleString('en-IN')}*`);
+      lines.push(`• *Total Expenses: ₹${expenseTotal.toLocaleString('en-IN')}*`);
     }
 
     lines.push(``, `*3. DIESEL & VEHICLE (வண்டி செலவு)*`);
@@ -150,7 +150,10 @@ export function OwnerReportModal({
       lines.push(`• None recorded today (₹0)`);
     } else {
       todayVehicle.forEach((v) => {
-        const typeLabel = v.category === 'diesel' ? 'Diesel' : `Service${v.serviceType ? ` - ${v.serviceType}` : ''}`;
+        const typeLabel =
+          v.category === 'diesel'
+            ? 'Diesel'
+            : `Service${v.serviceType ? ` - ${v.serviceType}` : ''}`;
         const extra = [
           v.category === 'diesel' && v.liters > 0 ? `${v.liters}L` : '',
           v.workshopOrBunk,
@@ -165,12 +168,15 @@ export function OwnerReportModal({
           `• ${v.vehicleNo} — ${typeLabel}${extra ? ` (${extra})` : ''}: ₹${v.totalAmount.toLocaleString('en-IN')} [${statusTag}]`
         );
       });
-      lines.push(`• *Subtotal: ₹${vehicleTotal.toLocaleString('en-IN')}*`);
+      lines.push(`• *Total Vehicle: ₹${vehicleTotal.toLocaleString('en-IN')}*`);
     }
 
-    lines.push(
-      `• *Total Outflow Today: ₹${(expenseTotal + vehicleTotal).toLocaleString('en-IN')}*`
-    );
+    if (todayExpenses.length > 0 && todayVehicle.length > 0) {
+      lines.push(
+        ``,
+        `• *Combined Total Today: ₹${(expenseTotal + vehicleTotal).toLocaleString('en-IN')}*`
+      );
+    }
 
     lines.push(``, `*4. SALARY & ADVANCES (சம்பளம்)*`);
     lines.push(

@@ -65,6 +65,13 @@ const CATEGORIES: Array<{
     pillActive: 'bg-emerald-700 text-white border-emerald-700 shadow-sm',
   },
   {
+    id: 'Daily Salary',
+    ta: 'தினசரி சம்பளம்',
+    icon: IndianRupee,
+    badge: 'bg-teal-50 text-teal-800 border-teal-200',
+    pillActive: 'bg-teal-700 text-white border-teal-700 shadow-sm',
+  },
+  {
     id: 'Transport',
     ta: 'போக்குவரத்து',
     icon: Truck,
@@ -365,7 +372,7 @@ export function ExpensesView({
           <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">
             Category · வகை
           </span>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
             {CATEGORIES.map((cat) => {
               const Icon = cat.icon;
               const active = category === cat.id;

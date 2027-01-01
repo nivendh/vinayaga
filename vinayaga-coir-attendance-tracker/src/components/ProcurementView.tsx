@@ -30,7 +30,7 @@ export function ProcurementView({
   const [place, setPlace] = useState('');
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState('Tons');
-  const [rate, setRate] = useState('');
+  const [totalAmount, setTotalAmount] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -38,10 +38,8 @@ export function ProcurementView({
   const [search, setSearch] = useState('');
 
   const computedTotal = useMemo(() => {
-    const q = Number(quantity) || 0;
-    const r = Number(rate) || 0;
-    return Math.round(q * r * 100) / 100;
-  }, [quantity, rate]);
+    return Math.max(0, Math.round((Number(totalAmount) || 0) * 100) / 100);
+  }, [totalAmount]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -84,7 +82,7 @@ export function ProcurementView({
         place: place.trim(),
         quantity: Number(quantity) || 0,
         unit,
-        rate: Number(rate) || 0,
+        rate: 0,
         totalAmount: computedTotal,
         paidAmount: Number(paidAmount) || 0,
         notes: notes.trim(),
@@ -93,7 +91,7 @@ export function ProcurementView({
       setSupplierPhone('');
       setPlace('');
       setQuantity('');
-      setRate('');
+      setTotalAmount('');
       setPaidAmount('');
       setNotes('');
     } catch (err) {
@@ -243,7 +241,7 @@ export function ProcurementView({
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-coir-800">
-              Rate (₹) / விலை
+              Total Amount (₹) * / மொத்த தொகை
             </label>
             <div className="relative">
               <IndianRupee className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-coir-400" />
@@ -252,9 +250,9 @@ export function ProcurementView({
                 min="0"
                 step="any"
                 required
-                value={rate}
-                onChange={(e) => setRate(e.target.value)}
-                placeholder="2500"
+                value={totalAmount}
+                onChange={(e) => setTotalAmount(e.target.value)}
+                placeholder="18000"
                 className="w-full rounded-xl border border-coir-200 py-2 pl-8 pr-3 text-sm text-coir-950 focus:border-palm-600 focus:outline-none"
               />
             </div>
@@ -406,7 +404,7 @@ export function ProcurementView({
               <tr>
                 <th className="px-4 py-3">Date</th>
                 <th className="px-4 py-3">Supplier &amp; Place</th>
-                <th className="px-4 py-3">Qty &amp; Rate</th>
+                <th className="px-4 py-3">Qty</th>
                 <th className="px-4 py-3 text-right">Total</th>
                 <th className="px-4 py-3 text-right">Paid</th>
                 <th className="px-4 py-3 text-right">Balance</th>
@@ -431,7 +429,7 @@ export function ProcurementView({
                       </div>
                     </td>
                     <td className="px-4 py-3 text-coir-800">
-                      {p.quantity} {p.unit} × ₹{p.rate}
+                      {p.quantity} {p.unit}
                     </td>
                     <td className="px-4 py-3 text-right font-bold text-coir-950">
                       ₹{p.totalAmount.toLocaleString('en-IN')}
