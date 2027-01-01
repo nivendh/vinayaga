@@ -842,10 +842,9 @@ async function generateExcelBlob(): Promise<Blob> {
     { header: 'Place', key: 'place', width: 16 },
     { header: 'Qty', key: 'quantity', width: 10 },
     { header: 'Unit', key: 'unit', width: 10 },
-    { header: 'Rate', key: 'rate', width: 11 },
-    { header: 'Total', key: 'totalAmount', width: 13 },
-    { header: 'Paid', key: 'paidAmount', width: 13 },
-    { header: 'Balance', key: 'balanceAmount', width: 13 },
+    { header: 'Total', key: 'totalAmount', width: 16 },
+    { header: 'Paid', key: 'paidAmount', width: 16 },
+    { header: 'Balance', key: 'balanceAmount', width: 16 },
     { header: 'Notes', key: 'notes', width: 24 },
   ];
   styleHeaderRow(procSheet.getRow(1), 'FF744727');
@@ -1589,11 +1588,15 @@ export const api = {
       return m ? Math.max(acc, Number(m[1])) : acc;
     }, 0);
     const quantity = Number(payload.quantity) || 0;
-    const rate = Number(payload.rate) || 0;
-    const totalAmount =
-      payload.totalAmount !== undefined && Number(payload.totalAmount) > 0
-        ? Number(payload.totalAmount)
-        : Math.round(quantity * rate * 100) / 100;
+    const totalAmount = Math.max(
+      0,
+      Math.round(
+        (payload.totalAmount !== undefined && Number(payload.totalAmount) > 0
+          ? Number(payload.totalAmount)
+          : Number(payload.rate) || 0) * 100
+      ) / 100
+    );
+    const rate = 0;
     const paidAmount = Math.max(0, Number(payload.paidAmount) || 0);
     const balanceAmount = Math.max(0, Math.round((totalAmount - paidAmount) * 100) / 100);
     const rec: ProcurementRecord = {
@@ -1765,11 +1768,15 @@ export const api = {
       return m ? Math.max(acc, Number(m[1])) : acc;
     }, 0);
     const quantity = Number(payload.quantity) || 0;
-    const rate = Number(payload.rate) || 0;
-    const totalAmount =
-      payload.totalAmount !== undefined && Number(payload.totalAmount) > 0
-        ? Number(payload.totalAmount)
-        : Math.round(quantity * rate * 100) / 100;
+    const totalAmount = Math.max(
+      0,
+      Math.round(
+        (payload.totalAmount !== undefined && Number(payload.totalAmount) > 0
+          ? Number(payload.totalAmount)
+          : Number(payload.rate) || 0) * 100
+      ) / 100
+    );
+    const rate = 0;
     const paidAmount = Math.max(0, Number(payload.paidAmount) || 0);
     const balanceAmount = Math.max(0, Math.round((totalAmount - paidAmount) * 100) / 100);
     const rec: ExportRecord = {
