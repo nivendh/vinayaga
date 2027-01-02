@@ -989,12 +989,38 @@ export default function App() {
           {tab === 'expenses' && (
             <ExpensesView
               today={today}
+              workers={workers}
               expenses={expenses}
               onAdd={async (payload) => {
-                await api.addExpense(payload);
+                const { workerId, ...expensePayload } = payload;
+                const res = await api.addExpense(expensePayload);
+                // Auto-deduct from worker's Weekly (Sun–Sat) & Monthly salary when Daily Salary is linked to a worker
+                if (
+                  expensePayload.category === 'Daily Salary' &&
+                  workerId &&
+                  expensePayload.paymentStatus === 'Paid'
+                ) {
+                  await api.addAdvance({
+                    workerId,
+                    date: expensePayload.date,
+                    amount: expensePayload.amount,
+                    notes: `[Daily Salary · ${res.expense.id}] ${expensePayload.description || 'Daily salary paid'}`,
+                  });
+                  await Promise.all([
+                    refreshExpenses(),
+                    refreshAdvances(),
+                    loadWeeklySummary(weekDate),
+                    loadSummary(reportMonth),
+                  ]);
+                  showToast(
+                    'success',
+                    `Daily salary ₹${expensePayload.amount} saved & deducted from ${expensePayload.paidTo}'s salary`
+                  );
+                  return;
+                }
                 showToast(
                   'success',
-                  payload.paymentStatus === 'Pending'
+                  expensePayload.paymentStatus === 'Pending'
                     ? 'Pending bill saved (Unpaid / கடன்)'
                     : 'Daily expense saved'
                 );
@@ -1059,6 +1085,23 @@ export default function App() {
               exportsList={exportsList}
               onWeekChange={handleWeekChange}
               onMonthChange={handleMonthChange}
+              onMarkSalaryPaid={async (worker, weekStart, weekEnd) => {
+                await api.addAdvance({
+                  workerId: worker.workerId,
+                  date: today,
+                  amount: worker.netPay,
+                  notes: `[Weekly Salary Paid · ${weekStart} to ${weekEnd}]`,
+                });
+                showToast(
+                  'success',
+                  `Salary ₹${worker.netPay.toLocaleString('en-IN')} marked Paid for ${worker.name}`
+                );
+                await Promise.all([
+                  refreshAdvances(),
+                  loadWeeklySummary(weekDate),
+                  loadSummary(reportMonth),
+                ]);
+              }}
               onDownloadExcel={handleDownloadExcel}
             />
           )}
