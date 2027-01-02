@@ -1085,19 +1085,62 @@ export default function App() {
               exportsList={exportsList}
               onWeekChange={handleWeekChange}
               onMonthChange={handleMonthChange}
-              onMarkSalaryPaid={async (worker, weekStart, weekEnd) => {
-                await api.addAdvance({
-                  workerId: worker.workerId,
-                  date: today,
-                  amount: worker.netPay,
-                  notes: `[Weekly Salary Paid · ${weekStart} to ${weekEnd}]`,
+              onMarkSalaryPaid={async (worker, weekStart, weekEnd, amountPaid, payDate) => {
+                const payable = Math.max(0, worker.netPay);
+                const thisWeekPart = Math.min(payable, amountPaid);
+                const extraAdvance = Math.max(
+                  0,
+                  Math.round((amountPaid - payable) * 100) / 100
+                );
+
+                // Compute next Sunday (weekEnd + 1 day) for any extra advance rollover
+                const [ey, em, ed] = weekEnd.split('-').map(Number);
+                const nextDt = new Date(ey, em - 1, ed + 1);
+                const nextSunday = `${nextDt.getFullYear()}-${String(nextDt.getMonth() + 1).padStart(2, '0')}-${String(nextDt.getDate()).padStart(2, '0')}`;
+
+                // 1) Record deduction for this week (makes balance 0 when paid >= payable)
+                if (thisWeekPart > 0) {
+                  await api.addAdvance({
+                    workerId: worker.workerId,
+                    date: weekEnd,
+                    amount: thisWeekPart,
+                    notes: `[Weekly Salary Paid · ${weekStart} to ${weekEnd}]`,
+                  });
+                }
+
+                // 2) Record any extra payment as Advance for next week (Sun–Sat)
+                if (extraAdvance > 0) {
+                  await api.addAdvance({
+                    workerId: worker.workerId,
+                    date: nextSunday,
+                    amount: extraAdvance,
+                    notes: `[Extra Paid as Advance from ${weekStart}–${weekEnd}]`,
+                  });
+                }
+
+                // 3) Automatically add the full amount paid into Daily Expenses
+                await api.addExpense({
+                  date: payDate,
+                  category: 'Daily Salary',
+                  description:
+                    extraAdvance > 0
+                      ? `Salary ₹${thisWeekPart} + Advance ₹${extraAdvance} (${weekStart} to ${weekEnd})`
+                      : `Weekly salary paid (${weekStart} to ${weekEnd})`,
+                  amount: amountPaid,
+                  paidTo: worker.name,
+                  paymentStatus: 'Paid',
+                  notes: `Auto-added from Weekly Salary Pay`,
                 });
+
                 showToast(
                   'success',
-                  `Salary ₹${worker.netPay.toLocaleString('en-IN')} marked Paid for ${worker.name}`
+                  extraAdvance > 0
+                    ? `Paid ₹${amountPaid.toLocaleString('en-IN')} to ${worker.name}: Balance ₹0, Extra ₹${extraAdvance.toLocaleString('en-IN')} added as Advance & Expense saved`
+                    : `Paid ₹${amountPaid.toLocaleString('en-IN')} to ${worker.name} & added to Daily Expenses`
                 );
                 await Promise.all([
                   refreshAdvances(),
+                  refreshExpenses(),
                   loadWeeklySummary(weekDate),
                   loadSummary(reportMonth),
                 ]);
