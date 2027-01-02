@@ -15,13 +15,14 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import { DailyExpenseRecord, ExpenseCategory } from '../types';
+import { DailyExpenseRecord, ExpenseCategory, Worker } from '../types';
 
 const DEFAULT_OWNER_PHONE = '9443408684';
 const OWNER_PHONE_KEY = 'vcp_owner_whatsapp_v1';
 
 interface ExpensesViewProps {
   today: string;
+  workers: Worker[];
   expenses: DailyExpenseRecord[];
   onAdd: (payload: {
     date: string;
@@ -29,6 +30,7 @@ interface ExpensesViewProps {
     description: string;
     amount: number;
     paidTo: string;
+    workerId?: string;
     paymentStatus: 'Paid' | 'Pending';
     notes: string;
   }) => Promise<void>;
@@ -103,6 +105,7 @@ function getCatMeta(category: string) {
 
 export function ExpensesView({
   today,
+  workers,
   expenses,
   onAdd,
   onUpdateStatus,
@@ -113,6 +116,7 @@ export function ExpensesView({
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [paidTo, setPaidTo] = useState('');
+  const [workerId, setWorkerId] = useState('');
   const [paymentStatus, setPaymentStatus] = useState<'Paid' | 'Pending'>('Paid');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
@@ -222,12 +226,14 @@ export function ExpensesView({
         description: description.trim(),
         amount: amt,
         paidTo: paidTo.trim(),
+        workerId: category === 'Daily Salary' && workerId ? workerId : undefined,
         paymentStatus,
         notes: notes.trim(),
       });
       setDescription('');
       setAmount('');
       setPaidTo('');
+      setWorkerId('');
       setPaymentStatus('Paid');
       setNotes('');
     } catch (err) {
@@ -450,18 +456,45 @@ export function ExpensesView({
             />
           </label>
 
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-600">
-              Paid To (optional)
-            </span>
-            <input
-              type="text"
-              placeholder="Shop / Person name"
-              value={paidTo}
-              onChange={(e) => setPaidTo(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
-            />
-          </label>
+          {category === 'Daily Salary' ? (
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-emerald-700">
+                Worker Name (Auto-deducts Salary)
+              </span>
+              <select
+                value={workerId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setWorkerId(id);
+                  const w = workers.find((x) => x.id === id);
+                  if (w) setPaidTo(w.name);
+                }}
+                className="w-full rounded-xl border border-emerald-300 bg-emerald-50/50 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none"
+              >
+                <option value="">-- Select worker (optional) --</option>
+                {workers
+                  .filter((w) => w.status === 'Active')
+                  .map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name} ({w.id})
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : (
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-slate-600">
+                Paid To (optional)
+              </span>
+              <input
+                type="text"
+                placeholder="Shop / Person name"
+                value={paidTo}
+                onChange={(e) => setPaidTo(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none"
+              />
+            </label>
+          )}
         </div>
 
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">

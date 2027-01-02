@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -33,6 +34,7 @@ interface ReportsViewProps {
   exportsList: ExportRecord[];
   onWeekChange: (dateInsideWeek: string) => void;
   onMonthChange: (month: string) => void;
+  onMarkSalaryPaid: (worker: WeeklyWorkerSummary, weekStart: string, weekEnd: string) => Promise<void>;
   onDownloadExcel: () => void;
 }
 
@@ -67,11 +69,30 @@ export function ReportsView({
   exportsList,
   onWeekChange,
   onMonthChange,
+  onMarkSalaryPaid,
   onDownloadExcel,
 }: ReportsViewProps) {
   const [mode, setMode] = useState<'weekly' | 'monthly' | 'matrix' | 'pnl'>('weekly');
   const [slipWorkers, setSlipWorkers] = useState<WeeklyWorkerSummary[] | null>(null);
+  const [payingWorkerId, setPayingWorkerId] = useState<string | null>(null);
   const [pnlScope, setPnlScope] = useState<'month' | 'all'>('month');
+
+  const handlePayWorker = async (w: WeeklyWorkerSummary) => {
+    if (!weekly || w.netPay <= 0) return;
+    if (
+      !confirm(
+        `Mark ₹${w.netPay.toLocaleString('en-IN')} salary as Paid for ${w.name} (${weekly.weekStart} to ${weekly.weekEnd})?`
+      )
+    ) {
+      return;
+    }
+    setPayingWorkerId(w.workerId);
+    try {
+      await onMarkSalaryPaid(w, weekly.weekStart, weekly.weekEnd);
+    } finally {
+      setPayingWorkerId(null);
+    }
+  };
 
   const pnl = useMemo(() => {
     const match = (d: string) => pnlScope === 'all' || String(d || '').startsWith(month);
@@ -356,13 +377,31 @@ export function ReportsView({
                           ? `-₹${w.advance.toLocaleString('en-IN')}`
                           : '₹0'}
                       </span>
-                      <button
-                        onClick={() => setSlipWorkers([w])}
-                        className="inline-flex items-center gap-1 rounded-lg bg-palm-50 px-2.5 py-1 text-xs font-bold text-palm-800"
-                      >
-                        <Printer className="h-3 w-3" />
-                        Slip
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {w.netPay > 0 ? (
+                          <button
+                            type="button"
+                            disabled={payingWorkerId === w.workerId}
+                            onClick={() => handlePayWorker(w)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            {payingWorkerId === w.workerId ? '...' : 'Paid'}
+                          </button>
+                        ) : w.weeklyPay > 0 ? (
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Paid
+                          </span>
+                        ) : null}
+                        <button
+                          onClick={() => setSlipWorkers([w])}
+                          className="inline-flex items-center gap-1 rounded-lg bg-palm-50 px-2.5 py-1 text-xs font-bold text-palm-800"
+                        >
+                          <Printer className="h-3 w-3" />
+                          Slip
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))
@@ -451,14 +490,33 @@ export function ReportsView({
                           ₹{w.netPay.toLocaleString('en-IN')}
                         </td>
                         <td className="px-3 py-3 text-right">
-                          <button
-                            onClick={() => setSlipWorkers([w])}
-                            className="inline-flex items-center gap-1 rounded-lg bg-palm-50 px-2.5 py-1 text-xs font-bold text-palm-800 hover:bg-palm-100"
-                            title="Print salary slip"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                            Slip
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            {w.netPay > 0 ? (
+                              <button
+                                type="button"
+                                disabled={payingWorkerId === w.workerId}
+                                onClick={() => handlePayWorker(w)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
+                                title="Mark weekly salary as Paid"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {payingWorkerId === w.workerId ? '...' : 'Paid'}
+                              </button>
+                            ) : w.weeklyPay > 0 ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Paid
+                              </span>
+                            ) : null}
+                            <button
+                              onClick={() => setSlipWorkers([w])}
+                              className="inline-flex items-center gap-1 rounded-lg bg-palm-50 px-2.5 py-1 text-xs font-bold text-palm-800 hover:bg-palm-100"
+                              title="Print salary slip"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                              Slip
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
