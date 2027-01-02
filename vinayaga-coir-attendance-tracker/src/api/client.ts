@@ -287,11 +287,10 @@ function getWeekRange(dateISO: string) {
     : getTodayISO();
   const [y, m, d] = raw.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
-  const day = dt.getDay();
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  dt.setDate(dt.getDate() + diffToMonday);
+  const day = dt.getDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
+  dt.setDate(dt.getDate() - day);
 
-  const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const days = [];
   for (let i = 0; i < 7; i++) {
     const cur = new Date(dt);
@@ -662,13 +661,15 @@ function styleHeaderRow(row: ExcelJS.Row, bgArgb = 'FF163723') {
 
 async function fetchDatasetForExport() {
   if (await isRemoteDbActive()) {
-    const [wRes, aRes, advRes, pRes, vRes, eRes] = await Promise.all([
+    const [wRes, aRes, advRes, pRes, vRes, eRes, expRes, stkRes] = await Promise.all([
       apiFetch<{ workers: Worker[] }>('/api/workers'),
       apiFetch<{ records: StoredAttendanceRecord[] }>('/api/attendance'),
       apiFetch<{ advances: AdvanceRecord[] }>('/api/advances'),
       apiFetch<{ procurements: ProcurementRecord[] }>('/api/procurements'),
       apiFetch<{ logs: VehicleLogRecord[] }>('/api/vehicles'),
       apiFetch<{ exports: ExportRecord[] }>('/api/exports'),
+      apiFetch<{ expenses: DailyExpenseRecord[] }>('/api/expenses'),
+      apiFetch<{ stocks: StockLogRecord[] }>('/api/stocks'),
     ]);
     return {
       workers: wRes.workers,
@@ -677,6 +678,8 @@ async function fetchDatasetForExport() {
       procurements: pRes.procurements,
       vehicles: vRes.logs,
       exports: eRes.exports,
+      expenses: expRes.expenses,
+      stocks: stkRes.stocks,
     };
   }
   return {
@@ -686,12 +689,22 @@ async function fetchDatasetForExport() {
     procurements: getAllProcurementsLocal(),
     vehicles: getAllVehiclesLocal(),
     exports: getAllExportsLocal(),
+    expenses: readJSON<DailyExpenseRecord[]>(KEYS.expenses, []),
+    stocks: readJSON<StockLogRecord[]>(KEYS.stocks, []),
   };
 }
 
 async function generateExcelBlob(): Promise<Blob> {
-  const { workers, attendance, advances, procurements, vehicles, exports: exportRows } =
-    await fetchDatasetForExport();
+  const {
+    workers,
+    attendance,
+    advances,
+    procurements,
+    vehicles,
+    exports: exportRows,
+    expenses,
+    stocks,
+  } = await fetchDatasetForExport();
   const month = getCurrentMonthISO();
 
   const wb = new ExcelJS.Workbook();
@@ -904,6 +917,57 @@ async function generateExcelBlob(): Promise<Blob> {
     row.getCell('totalAmount').numFmt = '#,##0.00';
     row.getCell('paidAmount').numFmt = '#,##0.00';
     row.getCell('balanceAmount').numFmt = '#,##0.00';
+  });
+
+  // 9. Daily Expenses
+  const dailyExpSheet = wb.addWorksheet('Daily Expenses', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+  dailyExpSheet.columns = [
+    { header: 'ID', key: 'id', width: 12 },
+    { header: 'Date', key: 'date', width: 13 },
+    { header: 'Category', key: 'category', width: 18 },
+    { header: 'Description', key: 'description', width: 24 },
+    { header: 'Paid To', key: 'paidTo', width: 18 },
+    { header: 'Status', key: 'paymentStatus', width: 12 },
+    { header: 'Amount', key: 'amount', width: 15 },
+    { header: 'Notes', key: 'notes', width: 24 },
+  ];
+  styleHeaderRow(dailyExpSheet.getRow(1), 'FF991B1B');
+  expenses.forEach((e) => {
+    const row = dailyExpSheet.addRow({
+      ...e,
+      paymentStatus: e.paymentStatus === 'Pending' ? 'Pending' : 'Paid',
+    });
+    row.getCell('amount').numFmt = '#,##0.00';
+  });
+
+  // 10. Daily Stock
+  const stockSheet = wb.addWorksheet('Daily Stock', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+  stockSheet.columns = [
+    { header: 'ID', key: 'id', width: 12 },
+    { header: 'Date', key: 'date', width: 13 },
+    { header: 'Item', key: 'item', width: 18 },
+    { header: 'Movement', key: 'movement', width: 11 },
+    { header: 'Qty', key: 'quantity', width: 12 },
+    { header: 'Unit', key: 'unit', width: 11 },
+    { header: 'Party / Source', key: 'partyOrSource', width: 20 },
+    { header: 'Notes', key: 'notes', width: 24 },
+  ];
+  styleHeaderRow(stockSheet.getRow(1), 'FF065F46');
+  stocks.forEach((s) => {
+    stockSheet.addRow({
+      ...s,
+      item:
+        s.item === 'peat_cake'
+          ? 'Coco Peat Cake'
+          : s.item === 'coir_bundle'
+          ? 'Coir Bundle'
+          : 'Coir',
+      movement: s.movement === 'in' ? 'IN' : 'OUT',
+    });
   });
 
   const buffer = await wb.xlsx.writeBuffer();
