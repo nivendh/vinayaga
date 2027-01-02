@@ -34,7 +34,13 @@ interface ReportsViewProps {
   exportsList: ExportRecord[];
   onWeekChange: (dateInsideWeek: string) => void;
   onMonthChange: (month: string) => void;
-  onMarkSalaryPaid: (worker: WeeklyWorkerSummary, weekStart: string, weekEnd: string) => Promise<void>;
+  onMarkSalaryPaid: (
+    worker: WeeklyWorkerSummary,
+    weekStart: string,
+    weekEnd: string,
+    amountPaid: number,
+    payDate: string
+  ) => Promise<void>;
   onDownloadExcel: () => void;
 }
 
@@ -74,21 +80,33 @@ export function ReportsView({
 }: ReportsViewProps) {
   const [mode, setMode] = useState<'weekly' | 'monthly' | 'matrix' | 'pnl'>('weekly');
   const [slipWorkers, setSlipWorkers] = useState<WeeklyWorkerSummary[] | null>(null);
+  const [payModalWorker, setPayModalWorker] = useState<WeeklyWorkerSummary | null>(null);
+  const [payAmountInput, setPayAmountInput] = useState('');
+  const [payDateInput, setPayDateInput] = useState(today);
   const [payingWorkerId, setPayingWorkerId] = useState<string | null>(null);
   const [pnlScope, setPnlScope] = useState<'month' | 'all'>('month');
 
-  const handlePayWorker = async (w: WeeklyWorkerSummary) => {
-    if (!weekly || w.netPay <= 0) return;
-    if (
-      !confirm(
-        `Mark ₹${w.netPay.toLocaleString('en-IN')} salary as Paid for ${w.name} (${weekly.weekStart} to ${weekly.weekEnd})?`
-      )
-    ) {
-      return;
-    }
-    setPayingWorkerId(w.workerId);
+  const openPayModal = (w: WeeklyWorkerSummary) => {
+    setPayModalWorker(w);
+    setPayAmountInput(String(Math.max(0, w.netPay)));
+    setPayDateInput(today);
+  };
+
+  const handleConfirmPay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!weekly || !payModalWorker) return;
+    const amt = Number(payAmountInput);
+    if (!amt || amt <= 0) return;
+    setPayingWorkerId(payModalWorker.workerId);
     try {
-      await onMarkSalaryPaid(w, weekly.weekStart, weekly.weekEnd);
+      await onMarkSalaryPaid(
+        payModalWorker,
+        weekly.weekStart,
+        weekly.weekEnd,
+        amt,
+        payDateInput || today
+      );
+      setPayModalWorker(null);
     } finally {
       setPayingWorkerId(null);
     }
@@ -382,11 +400,11 @@ export function ReportsView({
                           <button
                             type="button"
                             disabled={payingWorkerId === w.workerId}
-                            onClick={() => handlePayWorker(w)}
+                            onClick={() => openPayModal(w)}
                             className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50"
                           >
                             <CheckCircle2 className="h-3 w-3" />
-                            {payingWorkerId === w.workerId ? '...' : 'Paid'}
+                            {payingWorkerId === w.workerId ? '...' : 'Pay'}
                           </button>
                         ) : w.weeklyPay > 0 ? (
                           <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
@@ -495,12 +513,12 @@ export function ReportsView({
                               <button
                                 type="button"
                                 disabled={payingWorkerId === w.workerId}
-                                onClick={() => handlePayWorker(w)}
+                                onClick={() => openPayModal(w)}
                                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
-                                title="Mark weekly salary as Paid"
+                                title="Pay weekly salary (auto-adds to Daily Expenses & extra goes to Advance)"
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5" />
-                                {payingWorkerId === w.workerId ? '...' : 'Paid'}
+                                {payingWorkerId === w.workerId ? '...' : 'Pay'}
                               </button>
                             ) : w.weeklyPay > 0 ? (
                               <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
@@ -891,6 +909,117 @@ export function ReportsView({
       {mode === 'matrix' && (
         <MonthlyMatrixView month={month} onMonthChange={onMonthChange} />
       )}
+
+      {/* Pay Weekly Salary Modal */}
+      {payModalWorker && weekly && (() => {
+        const entered = Math.max(0, Number(payAmountInput) || 0);
+        const payable = Math.max(0, payModalWorker.netPay);
+        const extra = Math.max(0, Math.round((entered - payable) * 100) / 100);
+        const remaining = Math.max(0, Math.round((payable - entered) * 100) / 100);
+        const nextSunday = shiftDate(weekly.weekEnd, 1);
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+            onClick={() => setPayModalWorker(null)}
+          >
+            <form
+              onSubmit={handleConfirmPay}
+              onClick={(e) => e.stopPropagation()}
+              className="pb-safe w-full max-w-md rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl"
+            >
+              <h3 className="text-lg font-extrabold text-slate-900">
+                Pay Salary — {payModalWorker.name}
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Week: {weekly.weekStart} to {weekly.weekEnd} · Auto-adds to Daily Expenses
+              </p>
+
+              <div className="mt-4 rounded-2xl bg-slate-50 p-3.5 text-sm">
+                <div className="flex justify-between text-slate-600">
+                  <span>Gross Pay</span>
+                  <span className="font-semibold">₹{payModalWorker.weeklyPay.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="mt-1 flex justify-between text-amber-700">
+                  <span>Already Paid / Advance</span>
+                  <span className="font-semibold">-₹{payModalWorker.advance.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-extrabold text-emerald-800">
+                  <span>Balance Payable</span>
+                  <span>₹{payable.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-slate-700">
+                    Amount Paying (₹) *
+                  </span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    required
+                    value={payAmountInput}
+                    onChange={(e) => setPayAmountInput(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-900 focus:border-emerald-600 focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-slate-700">
+                    Payment Date
+                  </span>
+                  <input
+                    type="date"
+                    required
+                    value={payDateInput}
+                    onChange={(e) => setPayDateInput(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-emerald-600 focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              {entered > 0 && (
+                <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+                  {extra > 0 ? (
+                    <>
+                      This week balance becomes <strong>₹0</strong>. Extra{' '}
+                      <strong>₹{extra.toLocaleString('en-IN')}</strong> will be added as{' '}
+                      <strong>Advance</strong> for next week ({nextSunday}).
+                    </>
+                  ) : remaining > 0 ? (
+                    <>
+                      Partial payment. Remaining balance:{' '}
+                      <strong>₹{remaining.toLocaleString('en-IN')}</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Full payment. This week balance becomes <strong>₹0 (Paid)</strong>.
+                    </>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPayModalWorker(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={payingWorkerId === payModalWorker.workerId}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {payingWorkerId === payModalWorker.workerId ? 'Saving...' : 'Confirm Pay'}
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
 
       {/* Printable Salary Slip Modal */}
       {slipWorkers && weekly && (
