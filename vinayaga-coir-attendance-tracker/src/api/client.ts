@@ -416,8 +416,14 @@ function computeWeekly(
     const recByDate = new Map(
       weekRecords.filter((r) => r.workerId === w.id).map((r) => [r.date, r])
     );
-    const workerAdvance = weekAdvances
-      .filter((a) => a.workerId === w.id)
+    const workerAdvRows = weekAdvances.filter((a) => a.workerId === w.id);
+    const isSalarySettlement = (note?: string) =>
+      String(note || '').trim().startsWith('[Weekly Salary Paid');
+    const workerRealAdvance = workerAdvRows
+      .filter((a) => !isSalarySettlement(a.notes))
+      .reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+    const workerSettledSalary = workerAdvRows
+      .filter((a) => isSalarySettlement(a.notes))
       .reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
 
     let present = 0;
@@ -456,8 +462,12 @@ function computeWeekly(
       totalMarked > 0 ? Math.round((weightedPresent / totalMarked) * 1000) / 10 : 0;
 
     const roundedPay = Math.round(weeklyPay * 100) / 100;
-    const roundedAdv = Math.round(workerAdvance * 100) / 100;
-    const netPay = Math.round((roundedPay - roundedAdv) * 100) / 100;
+    const roundedAdv = Math.round(workerRealAdvance * 100) / 100;
+    const roundedSettled = Math.round(workerSettledSalary * 100) / 100;
+    const netPay = Math.max(
+      0,
+      Math.round((roundedPay - roundedAdv - roundedSettled) * 100) / 100
+    );
 
     return {
       workerId: w.id,
